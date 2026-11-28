@@ -12,11 +12,14 @@ import { mejorVentana } from "@/motor/ventana";
 const aLas = (hora: number) => new Date(Date.UTC(2027, 2, 10, hora + 3, 25));
 
 describe("tiempo de ejemplo guardado", () => {
-  it("son 96 horas completas, desde las 0 del primer día", () => {
+  it("son 96 horas completas: cuatro días enteros, cada uno desde las 0", () => {
     const { time, ...series } = TIEMPO_DE_EJEMPLO.hourly;
     expect(time).toHaveLength(96);
-    expect(time[0]).toBe("2026-11-24T00:00");
-    expect(time[95]).toBe("2026-11-27T23:00");
+    for (const dia of [0, 1, 2, 3]) {
+      const fecha = time[dia * 24].slice(0, 10);
+      expect(time[dia * 24].slice(11)).toBe("00:00");
+      expect(time[dia * 24 + 23]).toBe(`${fecha}T23:00`);
+    }
     for (const serie of Object.values(series)) {
       expect(serie).toHaveLength(96);
       expect(serie.every((valor) => valor !== null)).toBe(true);
@@ -57,6 +60,34 @@ describe("pronóstico de ejemplo", () => {
         (clima) => evaluarHoraEnLote(evaluarHora(clima, config), LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO).color,
       );
       expect(mejorVentana(colores)?.nivel).toBe("ok");
+    }
+  });
+});
+
+describe("lo que muestra el ejemplo", () => {
+  const evaluar = (dvm: number) =>
+    pronosticoDeEjemplo(aLas(18)).horas.map((clima) =>
+      evaluarHoraEnLote(evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, dvm }), LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO),
+    );
+
+  it("tiene de todo: horas favorables, marginales y no recomendadas, y menos de la mitad en rojo", () => {
+    const colores = evaluar(170).map((h) => h.color);
+    const rojas = colores.filter((c) => c === "no").length;
+    expect(colores).toContain("ok");
+    expect(colores).toContain("precaucion");
+    expect(rojas).toBeGreaterThan(0);
+    expect(rojas).toBeLessThan(colores.length / 2);
+  });
+
+  it("con gota fina hay horas rojas solo porque la deriva llega a las casas, y con gota gruesa dejan de serlo", () => {
+    const fina = evaluar(170);
+    const gruesa = evaluar(370);
+    const soloPorElPunto = fina.flatMap((h, i) => (h.color === "no" && h.evaluacion.semaforo.nivel !== "no" ? [i] : []));
+
+    expect(soloPorElPunto.length).toBeGreaterThan(0);
+    for (const i of soloPorElPunto) {
+      expect(fina[i].alcanzados.map((p) => p.id)).toContain("casas-norte");
+      expect(gruesa[i].color).not.toBe("no");
     }
   });
 });
