@@ -414,7 +414,7 @@ export default function App() {
         )}
       </Panel>
 
-      {verAyuda && <ComoSeCalcula alCerrar={() => setVerAyuda(false)} />}
+      {verAyuda && <ComoSeCalcula enDemostracion={MODO_DEMO} alCerrar={() => setVerAyuda(false)} />}
     </div>
   );
 }

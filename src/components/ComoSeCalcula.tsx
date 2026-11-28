@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 
 interface Props {
+  /** La app está abierta como demostración, con "?demo" en la dirección. */
+  enDemostracion: boolean;
   alCerrar: () => void;
 }
 
@@ -17,7 +19,7 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
 const LISTA = "list-disc space-y-1 pl-5";
 
 /** Qué muestra la app, cómo lo calcula y qué no hace. Es la defensa del número. */
-export default function ComoSeCalcula({ alCerrar }: Props) {
+export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
   useEffect(() => {
     const alApretar = (evento: KeyboardEvent) => {
       if (evento.key === "Escape") alCerrar();
@@ -189,6 +191,21 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
             Para funcionar, la app le pide el pronóstico a Open-Meteo con la ubicación del lote redondeada a
             cerca de un kilómetro, y las imágenes del mapa a Esri según la zona que mirás.
           </p>
+        </Seccion>
+
+        <Seccion titulo="Demostración">
+          <p>
+            {enDemostracion
+              ? "Estás viendo la demostración: el ejemplo de Zavalla con datos de ejemplo guardados, sin pedir el pronóstico."
+              : "Para mostrar la app sin depender de la red, la demostración abre el ejemplo de Zavalla con datos de ejemplo guardados. No toca tu lote ni tus puntos."}
+          </p>
+          {/* Es un enlace y no un botón: el modo se lee de la dirección al abrir la app. */}
+          <a
+            href={enDemostracion ? "/" : "/?demo"}
+            className="inline-flex min-h-11 items-center rounded-lg border border-primario/30 px-4 text-sm font-semibold text-primario active:bg-primario/10"
+          >
+            {enDemostracion ? "Salir de la demostración" : "Abrir la demostración"}
+          </a>
         </Seccion>
 
         <p className="border-t border-black/10 pt-3 text-xs text-texto-suave">
