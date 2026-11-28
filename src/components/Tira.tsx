@@ -45,7 +45,8 @@ export default function Tira({ horas, indice, ventana, alCambiar }: Props) {
             className="overflow-hidden border-l border-texto-suave/40 pl-1 whitespace-nowrap first:border-l-0 first:pl-0"
             style={{ flexGrow: d.cantidad, flexBasis: 0 }}
           >
-            {d.cantidad >= 6 ? d.nombre : ""}
+            {/* Con menos de 9 horas el nombre del día no entra en su tramo y quedaba cortado. */}
+            {d.cantidad >= 9 ? d.nombre : ""}
           </span>
         ))}
       </div>
