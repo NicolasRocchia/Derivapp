@@ -1,0 +1,160 @@
+import { deltaT as calcularDeltaT } from "./deltaT";
+import { peor } from "./tipos";
+import type { HoraClima, Nivel } from "./tipos";
+
+/*
+ * Semáforo de condiciones: cada variable da un nivel y la hora toma el peor.
+ * Los umbrales son los de AgroConnect (Carrancio y Massaro, INTA EEA Oliveros).
+ * El borde pertenece siempre al nivel más favorable: 15 km/h es verde, 20 es amarillo.
+ */
+
+export type Variable = "viento" | "rafagas" | "deltaT" | "lluvia" | "inversion";
+
+export interface Motivo {
+  variable: Variable;
+  nivel: Nivel;
+  texto: string;
+}
+
+export type Inversion = "ninguna" | "posible" | "probable";
+
+export interface Semaforo {
+  nivel: Nivel;
+  deltaT: number;
+  inversion: Inversion;
+  /** Viento por debajo de la calma: la deriva no tiene dirección. */
+  calma: boolean;
+  /** Un motivo por variable evaluada, también las que dan verde. */
+  motivos: Motivo[];
+}
+
+const VIENTO_CALMA = 3;
+const VIENTO_BAJO = 5;
+
+interface UmbralesEquipo {
+  vientoOk: number;
+  vientoPrecaucion: number;
+  rafagasOk: number;
+  /** Null: las ráfagas nunca llegan a rojo. */
+  rafagasPrecaucion: number | null;
+}
+
+const TERRESTRE: UmbralesEquipo = { vientoOk: 15, vientoPrecaucion: 20, rafagasOk: 20, rafagasPrecaucion: null };
+// Dron y avión: más estrictos con el viento, y las ráfagas sí pueden dar rojo.
+const AEREO: UmbralesEquipo = { vientoOk: 12, vientoPrecaucion: 15, rafagasOk: 15, rafagasPrecaucion: 20 };
+
+const LLUVIA_PRECAUCION = 0.5;
+
+const numero = (valor: number) => valor.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+
+export function nivelViento(viento: number, aereo: boolean): Nivel {
+  const u = aereo ? AEREO : TERRESTRE;
+  if (viento < VIENTO_CALMA) return "no";
+  if (viento < VIENTO_BAJO) return "precaucion";
+  if (viento <= u.vientoOk) return "ok";
+  if (viento <= u.vientoPrecaucion) return "precaucion";
+  return "no";
+}
+
+export function nivelRafagas(rafagas: number, aereo: boolean): Nivel {
+  const u = aereo ? AEREO : TERRESTRE;
+  if (rafagas <= u.rafagasOk) return "ok";
+  if (u.rafagasPrecaucion === null || rafagas <= u.rafagasPrecaucion) return "precaucion";
+  return "no";
+}
+
+/** El viento acelera la evaporación, así que los cortes de Delta T bajan con el viento. */
+export function cortesDeltaT(viento: number): { optimoMin: number; optimoMax: number; marginalMax: number } {
+  if (viento <= 5) return { optimoMin: 2, optimoMax: 8, marginalMax: 10 };
+  if (viento <= 10) return { optimoMin: 2, optimoMax: 6, marginalMax: 8 };
+  return { optimoMin: 2, optimoMax: 4, marginalMax: 6 };
+}
+
+export function nivelDeltaT(deltaT: number, viento: number): Nivel {
+  const cortes = cortesDeltaT(viento);
+  if (deltaT < cortes.optimoMin) return "precaucion";
+  if (deltaT <= cortes.optimoMax) return "ok";
+  if (deltaT <= cortes.marginalMax) return "precaucion";
+  return "no";
+}
+
+export function nivelLluvia(lluvia: number): Nivel {
+  if (!(lluvia > 0)) return "ok";
+  return lluvia <= LLUVIA_PRECAUCION ? "precaucion" : "no";
+}
+
+/**
+ * Inversión térmica, según el gradiente entre 80 m y 2 m. Con aire más caliente
+ * arriba que abajo y poco viento, la deriva no se mezcla y viaja lejos.
+ */
+export function inversionTermica(
+  temperatura: number,
+  temperatura80: number | null,
+  esDeDia: boolean,
+  viento: number,
+): Inversion {
+  if (temperatura80 === null) return "ninguna";
+  const gradiente = temperatura80 - temperatura;
+  if (!esDeDia && gradiente > 0.5 && viento < 8) return "probable";
+  if (!esDeDia && gradiente > 0 && viento < 12) return "posible";
+  if (esDeDia && gradiente > 0.5 && viento < 8) return "posible";
+  return "ninguna";
+}
+
+function textoViento(viento: number, nivel: Nivel): string {
+  const v = `${numero(viento)} km/h`;
+  if (viento < VIENTO_CALMA) return `Calma, con viento de ${v}. La deriva queda flotando, sin dirección.`;
+  if (viento < VIENTO_BAJO) return `Viento bajo, de ${v}.`;
+  if (nivel === "ok") return `Viento de ${v}.`;
+  if (nivel === "precaucion") return `Viento alto, de ${v}.`;
+  return `Viento fuerte, de ${v}.`;
+}
+
+function textoDeltaT(deltaT: number, viento: number, nivel: Nivel): string {
+  const d = `Delta T de ${numero(deltaT)} °C`;
+  if (nivel === "ok") return `${d}.`;
+  if (deltaT < cortesDeltaT(viento).optimoMin) return `${d}. Aire muy húmedo: la gota tarda en secarse.`;
+  if (nivel === "precaucion") return `${d}. La gota fina empieza a evaporarse antes de llegar.`;
+  return `${d}. La gota fina se evapora antes de llegar al cultivo.`;
+}
+
+/** Evalúa las condiciones de una hora. `aereo` elige los umbrales de dron y avión. */
+export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
+  const deltaT = calcularDeltaT(clima.temperatura, clima.humedad);
+  const inversion = inversionTermica(clima.temperatura, clima.temperatura80, clima.esDeDia, clima.viento);
+
+  const viento = nivelViento(clima.viento, aereo);
+  const rafagas = nivelRafagas(clima.rafagas, aereo);
+  const nivelDT = nivelDeltaT(deltaT, clima.viento);
+  const lluvia = nivelLluvia(clima.lluvia);
+  const nivelInversion: Nivel = inversion === "probable" ? "no" : inversion === "posible" ? "precaucion" : "ok";
+
+  const motivos: Motivo[] = [
+    { variable: "viento", nivel: viento, texto: textoViento(clima.viento, viento) },
+    { variable: "rafagas", nivel: rafagas, texto: `Ráfagas de ${numero(clima.rafagas)} km/h.` },
+    { variable: "deltaT", nivel: nivelDT, texto: textoDeltaT(deltaT, clima.viento, nivelDT) },
+    {
+      variable: "lluvia",
+      nivel: lluvia,
+      texto: lluvia === "ok" ? "Sin lluvia." : `Llovió ${numero(clima.lluvia)} mm en la última hora.`,
+    },
+    {
+      variable: "inversion",
+      nivel: nivelInversion,
+      texto:
+        inversion === "probable"
+          ? "Inversión térmica probable. El aire no se mezcla y la deriva viaja lejos."
+          : inversion === "posible"
+            ? "Posible inversión térmica."
+            : "Sin inversión térmica.",
+    },
+  ];
+
+  return {
+    nivel: peor(viento, rafagas, nivelDT, lluvia, nivelInversion),
+    deltaT,
+    inversion,
+    calma: clima.viento < VIENTO_CALMA,
+    motivos,
+  };
+}
