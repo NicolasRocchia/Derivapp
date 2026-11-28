@@ -39,7 +39,16 @@ export function guardar(clave: string, dato: unknown): void {
 
 const esObjeto = (dato: unknown): dato is Record<string, unknown> => typeof dato === "object" && dato !== null;
 const esNumero = (dato: unknown): dato is number => typeof dato === "number" && Number.isFinite(dato);
-const esPunto = (dato: unknown): dato is Punto => esObjeto(dato) && esNumero(dato.lat) && esNumero(dato.lon);
+const entre = (dato: unknown, minimo: number, maximo: number): dato is number =>
+  esNumero(dato) && dato >= minimo && dato <= maximo;
+const esPunto = (dato: unknown): dato is Punto =>
+  esObjeto(dato) && entre(dato.lat, -90, 90) && entre(dato.lon, -180, 180);
+const esNumeroONull = (dato: unknown): dato is number | null => dato === null || esNumero(dato);
+
+// Límites amplios de lo que tiene sentido físico. Un valor absurdo guardado, como un
+// DVM gigante, daría un alcance casi nulo y una hora verde que no corresponde.
+const ALTURA = { minima: 0.1, maxima: 20 };
+const DVM = { minimo: 20, maximo: 2000 };
 
 const TIPOS: TipoPunto[] = ["escuela", "casas", "agua", "otro"];
 const EQUIPOS: Equipo[] = ["autopropulsado", "dron", "avion"];
@@ -73,13 +82,14 @@ export function esPronosticoGuardado(dato: unknown): dato is PronosticoGuardado 
       (h) =>
         esObjeto(h) &&
         typeof h.hora === "string" &&
+        (h.sinDatos === undefined || typeof h.sinDatos === "boolean") &&
         esNumero(h.viento) &&
         esNumero(h.direccion) &&
-        esNumero(h.rafagas) &&
+        esNumeroONull(h.rafagas) &&
         esNumero(h.temperatura) &&
         esNumero(h.humedad) &&
-        (h.temperatura80 === null || esNumero(h.temperatura80)) &&
-        esNumero(h.lluvia) &&
+        esNumeroONull(h.temperatura80) &&
+        esNumeroONull(h.lluvia) &&
         typeof h.esDeDia === "boolean",
     )
   );
@@ -89,9 +99,7 @@ export function esConfiguracion(dato: unknown): dato is Configuracion {
   return (
     esObjeto(dato) &&
     EQUIPOS.includes(dato.equipo as Equipo) &&
-    esNumero(dato.altura) &&
-    dato.altura > 0 &&
-    esNumero(dato.dvm) &&
-    dato.dvm > 0
+    entre(dato.altura, ALTURA.minima, ALTURA.maxima) &&
+    entre(dato.dvm, DVM.minimo, DVM.maximo)
   );
 }
