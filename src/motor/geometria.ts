@@ -69,6 +69,24 @@ export function zonaDeDeriva(lote: Punto[], alcance: number, rumbo: number, aper
   return envolventeConvexa([...lote, ...corridos]);
 }
 
+/** Superficie del lote en metros cuadrados. Da cero si las esquinas están en línea o repetidas. */
+export function areaDeLote(lote: Punto[]): number {
+  if (lote.length < 3) return 0;
+  const origen = lote[0];
+  const metrosPorGradoDeLon = METROS_POR_GRADO * Math.cos(aRadianes(origen.lat));
+  let doble = 0;
+  for (let i = 0; i < lote.length; i++) {
+    const a = lote[i];
+    const b = lote[(i + 1) % lote.length];
+    const ax = (a.lon - origen.lon) * metrosPorGradoDeLon;
+    const ay = (a.lat - origen.lat) * METROS_POR_GRADO;
+    const bx = (b.lon - origen.lon) * metrosPorGradoDeLon;
+    const by = (b.lat - origen.lat) * METROS_POR_GRADO;
+    doble += ax * by - bx * ay;
+  }
+  return Math.abs(doble) / 2;
+}
+
 /**
  * A cuántos metros del lote queda un punto en la dirección de la deriva: el menor
  * alcance con el que la zona lo toca. Cero si está dentro del lote, y null si la zona

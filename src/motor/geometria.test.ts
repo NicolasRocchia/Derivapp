@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaDeLote,
   centroDeLote,
   desplazar,
   distancia,
@@ -65,6 +66,13 @@ describe("geometría", () => {
     const enElArco = desplazar(sudeste, 99, 167.5);
     expect(puntoEnPoligono(enElArco, zonaDeDeriva(lote, 100, 180, 25))).toBe(true);
     expect(puntoEnPoligono(desplazar(sudeste, 101, 167.5), zonaDeDeriva(lote, 100, 180, 25))).toBe(false);
+  });
+
+  it("el área de un lote sale en metros cuadrados, y da cero si no es un polígono", () => {
+    expect(areaDeLote(lote) / 40_000).toBeCloseTo(1, 2);
+    expect(areaDeLote([esquina, esquina, esquina])).toBe(0);
+    expect(areaDeLote([esquina, desplazar(esquina, 100, 90), desplazar(esquina, 200, 90)])).toBeLessThan(1);
+    expect(areaDeLote(lote.slice(0, 2))).toBe(0);
   });
 
   it("la distancia a sotavento es el menor alcance que toca al punto", () => {
