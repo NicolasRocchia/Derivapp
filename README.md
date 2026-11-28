@@ -38,6 +38,7 @@ El cálculo vive en `src/motor`, separado de la pantalla y cubierto por tests qu
 ## Datos de terceros
 
 - Pronóstico: [Open-Meteo](https://open-meteo.com/).
+- Datos de ejemplo: el tiempo de Zavalla del 24 al 27 de noviembre de 2026 según Open-Meteo, guardado en `src/datos/tiempoDeEjemplo.ts`. Se usa solo en el lote de ejemplo y solo cuando el pronóstico no se puede traer, y la pantalla lo avisa en cada hora.
 - Imágenes satelitales: Esri World Imagery, las mismas que usa AgroConnect.
 - Escuelas, centro de salud y arroyo del ejemplo de Zavalla: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
