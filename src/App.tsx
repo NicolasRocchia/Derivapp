@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CorteLateral from "@/components/CorteLateral";
+import IndicadorDeViento from "@/components/IndicadorDeViento";
 import Mapa from "@/components/Mapa";
 import Panel from "@/components/Panel";
 import type { Estado } from "@/components/Panel";
@@ -129,6 +130,8 @@ export default function App() {
         />
 
         {verCorte && <CorteLateral hora={hora} config={config} lote={lote} puntos={puntos} />}
+
+        {conPronostico && !verCorte && hora && <IndicadorDeViento hora={hora} />}
 
         {conPronostico && modo !== "puntos" && (
           <div className="absolute top-3 left-3 z-[1100] flex overflow-hidden rounded-lg bg-superficie text-xs font-semibold shadow-md">
