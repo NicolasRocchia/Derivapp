@@ -35,6 +35,10 @@ npm run build
 
 El cálculo vive en `src/motor`, separado de la pantalla y cubierto por tests que reproducen los valores de control del diseño.
 
+## Demostración sin depender de la red
+
+Con `?demo` al final de la dirección, [derivapp.pages.dev/?demo](https://derivapp.pages.dev/?demo), la app arranca directo en el ejemplo de Zavalla con los datos de ejemplo guardados y no le pide nada a Open-Meteo. Las horas quedan rotuladas como ejemplo, y lo que el aplicador tenga guardado en el teléfono no se toca.
+
 ## Datos de terceros
 
 - Pronóstico: [Open-Meteo](https://open-meteo.com/).
