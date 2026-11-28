@@ -67,6 +67,8 @@ export default function App() {
   const [ubicacion, setUbicacion] = useState<{ punto: Punto; marca: number } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [verAyuda, setVerAyuda] = useState(false);
+  /** Cuántas veces se pidió volver a encuadrar el mapa. */
+  const [encuadres, setEncuadres] = useState(0);
 
   // El reloj de la app. Sin él, una pantalla abierta desde el mediodía seguiría llamando
   // "ahora" a las 12 a las tres de la tarde. También se pone en hora al volver a la app.
@@ -208,6 +210,8 @@ export default function App() {
   const verCorte = vista === "corte" && conPronostico && modo !== "puntos" && hora !== undefined;
 
   const cerrarModo = () => {
+    // Al cambiar el equipo la zona puede crecer mucho: se vuelve a encuadrar para verla entera.
+    if (modo === "equipo") setEncuadres((n) => n + 1);
     setModo("principal");
     setTipoNuevo(null);
     setNombreNuevo("");
@@ -253,7 +257,7 @@ export default function App() {
           enRango={conPronostico ? (hora?.alcanzadosSoloMaximo ?? []).map((p) => p.id).join(",") : ""}
           apuntando={modo === "puntos" && tipoNuevo !== null}
           // El panel cambia de alto al mostrar el pronóstico: ahí el mapa vuelve a encuadrar.
-          encuadre={conPronostico ? 1 : 0}
+          encuadre={(conPronostico ? 1 : 0) + 2 * encuadres}
           oculto={verCorte}
           ubicacion={ubicacion}
           alTocar={alTocar}
@@ -281,6 +285,19 @@ export default function App() {
 
         {!verCorte && (
           <div className="absolute bottom-8 left-3 z-[1100] flex flex-col gap-2">
+            {conPronostico && (
+              <button
+                type="button"
+                onClick={() => setEncuadres((n) => n + 1)}
+                aria-label="Encuadrar el lote y la zona de deriva"
+                title="Encuadrar el lote y la zona de deriva"
+                className={BOTON_DEL_MAPA}
+              >
+                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               onClick={irAMiUbicacion}

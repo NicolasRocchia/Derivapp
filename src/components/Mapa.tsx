@@ -156,13 +156,17 @@ export default function Mapa(props: Props) {
     }).addTo(grupo);
   }, [lote]);
 
-  // Se encuadra cuando cambia el lote y cuando el panel toma su alto definitivo,
-  // con aire alrededor para ver la zona. No se repite al mover la hora.
+  // Se encuadra el lote junto con la zona de ese momento, para que lo que dice el cartel
+  // se vea en el mapa. Pasa cuando cambia el lote, cuando el panel toma su alto
+  // definitivo y cuando el aplicador lo pide. No al mover la hora: el mapa saltaría.
+  // Por eso la zona se lee acá pero no figura entre las dependencias.
   useEffect(() => {
     const m = mapa.current;
     if (!m || lote.length < 3) return;
     m.invalidateSize();
-    m.fitBounds(L.latLngBounds(lote.map(aLatLng)).pad(0.5));
+    const aLaVista = [...lote, ...(zonaMaxima ?? zona ?? [])];
+    m.fitBounds(L.latLngBounds(aLaVista.map(aLatLng)).pad(0.35));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lote, encuadre]);
 
   useEffect(() => {
