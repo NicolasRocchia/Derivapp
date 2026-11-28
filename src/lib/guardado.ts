@@ -1,3 +1,4 @@
+import type { Pronostico } from "@/datos/pronostico";
 import type { PuntoSensible, TipoPunto } from "@/motor/lote";
 import type { Configuracion, Equipo, Punto } from "@/motor/tipos";
 
@@ -10,7 +11,14 @@ export const CLAVES = {
   lote: "derivapp-lote-v1",
   puntos: "derivapp-puntos-v1",
   configuracion: "derivapp-configuracion-v1",
+  pronostico: "derivapp-pronostico-v1",
 } as const;
+
+/** El último pronóstico que se pudo traer: sirve de respaldo cuando no hay señal. */
+export interface PronosticoGuardado extends Pronostico {
+  /** A qué lugar corresponde. */
+  clave: string;
+}
 
 export function leer<T>(clave: string, esValido: (dato: unknown) => dato is T, porDefecto: T): T {
   try {
@@ -50,6 +58,29 @@ export function esListaDePuntos(dato: unknown): dato is PuntoSensible[] {
         typeof p.id === "string" &&
         typeof p.nombre === "string" &&
         TIPOS.includes(p.tipo as TipoPunto),
+    )
+  );
+}
+
+export function esPronosticoGuardado(dato: unknown): dato is PronosticoGuardado {
+  return (
+    esObjeto(dato) &&
+    typeof dato.clave === "string" &&
+    typeof dato.traido === "string" &&
+    esNumero(dato.desfaseSegundos) &&
+    Array.isArray(dato.horas) &&
+    dato.horas.every(
+      (h) =>
+        esObjeto(h) &&
+        typeof h.hora === "string" &&
+        esNumero(h.viento) &&
+        esNumero(h.direccion) &&
+        esNumero(h.rafagas) &&
+        esNumero(h.temperatura) &&
+        esNumero(h.humedad) &&
+        (h.temperatura80 === null || esNumero(h.temperatura80)) &&
+        esNumero(h.lluvia) &&
+        typeof h.esDeDia === "boolean",
     )
   );
 }

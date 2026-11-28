@@ -1,0 +1,176 @@
+import { useEffect } from "react";
+import type { ReactNode } from "react";
+
+interface Props {
+  alCerrar: () => void;
+}
+
+function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold text-primario">{titulo}</h3>
+      {children}
+    </section>
+  );
+}
+
+const LISTA = "list-disc space-y-1 pl-5";
+
+/** Qué muestra la app, cómo lo calcula y qué no hace. Es la defensa del número. */
+export default function ComoSeCalcula({ alCerrar }: Props) {
+  useEffect(() => {
+    const alApretar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") alCerrar();
+    };
+    addEventListener("keydown", alApretar);
+    return () => removeEventListener("keydown", alApretar);
+  }, [alCerrar]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-como-se-calcula"
+      className="absolute inset-0 z-[2000] overflow-y-auto bg-superficie text-sm leading-relaxed text-texto"
+    >
+      <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-black/10 bg-superficie px-5 py-3">
+        <h2 id="titulo-como-se-calcula" className="text-lg font-semibold">
+          Cómo se calcula
+        </h2>
+        <button
+          type="button"
+          onClick={alCerrar}
+          className="min-h-10 rounded-lg bg-primario px-5 text-sm font-semibold text-white active:bg-primario-oscuro"
+        >
+          Cerrar
+        </button>
+      </div>
+
+      <div className="mx-auto max-w-xl space-y-5 px-5 pt-4 pb-10">
+        <Seccion titulo="Qué muestra">
+          <p>
+            Para cada hora del pronóstico, Derivapp dice si las condiciones sirven para aplicar y hasta dónde
+            llegaría la deriva desde tu lote.
+          </p>
+          <p>Es orientativa. Sirve para comparar horas y formas de aplicar, no para predecir metros exactos.</p>
+        </Seccion>
+
+        <Seccion titulo="El color de cada hora">
+          <p>Cada hora toma el peor color entre estas cinco condiciones:</p>
+          <ul className={LISTA}>
+            <li>
+              <strong>Viento:</strong> verde entre 5 y 15 km/h. Con dron o avión, entre 5 y 12. Con menos de 3
+              km/h es rojo, porque en calma la deriva queda flotando.
+            </li>
+            <li>
+              <strong>Ráfagas:</strong> amarillo con más de 20 km/h. Con dron o avión, amarillo con más de 15 y
+              rojo con más de 20.
+            </li>
+            <li>
+              <strong>Delta T:</strong> verde entre 2 y 8 °C con viento de hasta 5 km/h. Con más viento la gota
+              se evapora antes, y el techo baja a 6 °C y después a 4 °C.
+            </li>
+            <li>
+              <strong>Inversión térmica:</strong> cuando el aire está más caliente a 80 m que a 2 m y hay poco
+              viento, la deriva no se mezcla y viaja lejos.
+            </li>
+            <li>
+              <strong>Lluvia:</strong> amarillo con hasta 0,5 mm en la última hora y rojo con más.
+            </li>
+          </ul>
+          <p>
+            Además, si la zona de deriva alcanza un punto sensible que marcaste, esa hora es roja aunque el
+            clima sea ideal.
+          </p>
+        </Seccion>
+
+        <Seccion titulo="La zona de deriva">
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>
+              <strong>Diámetro crítico.</strong> Las gotas más chicas que ese tamaño no llegan al cultivo: se
+              evaporan en el camino o las sostiene la turbulencia. Crece con la altura, con el Delta T y con
+              el viento.
+            </li>
+            <li>
+              <strong>Fracción en el aire.</strong> Es la parte del caldo que está en gotas más chicas que el
+              diámetro crítico. Depende del tamaño de gota que elegiste.
+            </li>
+            <li>
+              <strong>Alcance.</strong> Es la distancia a la que llegaría una milésima de la dosis. Está
+              anclado en las tablas de deriva que usan los reguladores europeos, y crece con la fracción en
+              el aire.
+            </li>
+          </ol>
+          <p>
+            La zona es el lote corrido esa distancia hacia donde va el viento. Se abre más cuando el viento es
+            flojo, porque cambia más de dirección.
+          </p>
+        </Seccion>
+
+        <Seccion titulo="Dron y avión">
+          <p>
+            El alcance es aproximado, porque el modelo no calcula el aire que mueve el equipo. En dron se
+            muestra un rango: el mínimo supone que los rotores bajan la gota y el máximo los ignora. En avión
+            el modelo se queda corto, y el resultado se multiplica por 5.
+          </p>
+        </Seccion>
+
+        <Seccion titulo="Lo que no hace">
+          <ul className={LISTA}>
+            <li>
+              No distingue productos: una milésima de un herbicida hormonal no pesa igual que la de un
+              fungicida.
+            </li>
+            <li>No ve cortinas de árboles, relieve ni construcciones.</li>
+            <li>Usa el viento pronosticado a 10 m. En el lote puede ser otro: medilo antes de arrancar.</li>
+            <li>
+              Solo conoce los puntos sensibles que marcaste. Que el mapa no muestre nada no significa que no
+              haya nada.
+            </li>
+            <li>
+              No reemplaza la receta agronómica, la etiqueta del producto ni las distancias que fija la
+              ordenanza.
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion titulo="De dónde salen los datos">
+          <ul className={LISTA}>
+            <li>
+              Pronóstico:{" "}
+              <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-primario underline">
+                Open-Meteo
+              </a>
+              .
+            </li>
+            <li>Imágenes satelitales: Esri.</li>
+            <li>Umbrales del semáforo: los de AgroConnect, basados en trabajos de INTA EEA Oliveros.</li>
+            <li>
+              Puntos del ejemplo de Zavalla: colaboradores de{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="text-primario underline"
+              >
+                OpenStreetMap
+              </a>
+              .
+            </li>
+          </ul>
+        </Seccion>
+
+        <Seccion titulo="Tus datos">
+          <p>
+            El lote, los puntos y la configuración quedan guardados en tu teléfono. Lo único que sale es la
+            ubicación aproximada del lote, para pedir el pronóstico.
+          </p>
+        </Seccion>
+
+        <p className="border-t border-black/10 pt-3 text-xs text-texto-suave">
+          Prototipo para AgroConnect. Aleph Hackathon Rosario, noviembre de 2026.
+        </p>
+      </div>
+    </div>
+  );
+}

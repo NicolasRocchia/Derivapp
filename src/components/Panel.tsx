@@ -17,6 +17,13 @@ interface Props {
   ventana: Ventana | null;
   config: Configuracion;
   cantidadDePuntos: number;
+  /** De cuándo es el pronóstico que se ve, ya escrito: "de las 12:31". */
+  horaDelPronostico: string;
+  /** No se pudo actualizar y se muestra el último pronóstico guardado. */
+  sinConexion: boolean;
+  actualizando: boolean;
+  alActualizar: () => void;
+  alIrAMiUbicacion: () => void;
   alCambiarHora: (indice: number) => void;
   alMarcar: () => void;
   alDeshacer: () => void;
@@ -45,7 +52,14 @@ function textoDeVentana(ventana: Ventana | null, horas: HoraEnLote[]): string {
     : `Sin dos horas verdes seguidas. Lo mejor, con precaución: ${bloque}`;
 }
 
-function Detalle({ hora, config }: { hora: HoraEnLote; config: Configuracion }) {
+interface PropsDeDetalle {
+  hora: HoraEnLote;
+  config: Configuracion;
+  horaDelPronostico: string;
+  sinConexion: boolean;
+}
+
+function Detalle({ hora, config, horaDelPronostico, sinConexion }: PropsDeDetalle) {
   const { clima, semaforo, rumboDeriva } = hora.evaluacion;
   const avisos = semaforo.motivos.filter((m) => m.nivel !== "ok");
 
@@ -80,6 +94,14 @@ function Detalle({ hora, config }: { hora: HoraEnLote; config: Configuracion }) 
       )}
 
       <p className="text-texto-suave">{textoDeAlcance(hora, config)}</p>
+
+      {sinConexion ? (
+        <p className="text-xs font-semibold text-precaucion">
+          Sin conexión: se muestra el pronóstico {horaDelPronostico}.
+        </p>
+      ) : (
+        <p className="text-xs text-texto-suave">Pronóstico de Open-Meteo, {horaDelPronostico}.</p>
+      )}
     </div>
   );
 }
@@ -109,10 +131,13 @@ export default function Panel(props: Props) {
             <button type="button" className={BOTON_PRINCIPAL} onClick={props.alMarcar}>
               Marcar mi lote
             </button>
-            <button type="button" className={BOTON_SECUNDARIO} onClick={props.alVerEjemplo}>
-              Ver ejemplo en Zavalla
+            <button type="button" className={BOTON_SECUNDARIO} onClick={props.alIrAMiUbicacion}>
+              Ir a mi ubicación
             </button>
           </div>
+          <button type="button" className="min-h-9 text-sm font-semibold text-primario underline" onClick={props.alVerEjemplo}>
+            Ver un ejemplo en Zavalla
+          </button>
         </div>
       )}
 
@@ -179,7 +204,12 @@ export default function Panel(props: Props) {
           <Tira horas={horas} indice={indice} ventana={ventana} alCambiar={props.alCambiarHora} />
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Detalle hora={hora} config={config} />
+            <Detalle
+              hora={hora}
+              config={config}
+              horaDelPronostico={props.horaDelPronostico}
+              sinConexion={props.sinConexion}
+            />
           </div>
 
           <div className="space-y-1 border-t border-black/10 pt-2">
@@ -194,6 +224,14 @@ export default function Panel(props: Props) {
             <div className="flex items-center justify-between text-xs font-semibold text-primario">
               <button type="button" className="min-h-9 underline" onClick={props.alAbrirPuntos}>
                 Puntos sensibles ({props.cantidadDePuntos})
+              </button>
+              <button
+                type="button"
+                className="min-h-9 underline disabled:text-texto-suave disabled:no-underline"
+                onClick={props.alActualizar}
+                disabled={props.actualizando}
+              >
+                {props.actualizando ? "Actualizando…" : "Actualizar"}
               </button>
               <button type="button" className="min-h-9 underline" onClick={props.alMarcar}>
                 Cambiar lote

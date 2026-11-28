@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ComoSeCalcula from "@/components/ComoSeCalcula";
 import CorteLateral from "@/components/CorteLateral";
 import IndicadorDeViento from "@/components/IndicadorDeViento";
 import Mapa from "@/components/Mapa";
@@ -8,8 +9,17 @@ import PanelEquipo from "@/components/PanelEquipo";
 import PanelPuntos from "@/components/PanelPuntos";
 import { tipoDePunto } from "@/components/tiposDePunto";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "@/datos/ejemplo";
-import { traerPronostico } from "@/datos/pronostico";
-import { CLAVES, esConfiguracion, esListaDePuntos, esLote, guardar, leer } from "@/lib/guardado";
+import { claveDeLugar, horasVigentes, traerPronostico } from "@/datos/pronostico";
+import {
+  CLAVES,
+  esConfiguracion,
+  esListaDePuntos,
+  esLote,
+  esPronosticoGuardado,
+  guardar,
+  leer,
+} from "@/lib/guardado";
+import type { PronosticoGuardado } from "@/lib/guardado";
 import { configuracionInicial } from "@/motor/equipos";
 import { centroDeLote } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
@@ -19,6 +29,24 @@ import type { Configuracion, HoraClima, Punto } from "@/motor/tipos";
 import { mejorVentana } from "@/motor/ventana";
 
 type Modo = "principal" | "puntos" | "equipo";
+
+/** El pronóstico que se está mostrando y de qué lugar es. */
+interface PronosticoEnPantalla {
+  clave: string;
+  horas: HoraClima[];
+  traido: string;
+}
+
+/** Con menos horas que estas, un pronóstico guardado ya no sirve de respaldo. */
+const HORAS_MINIMAS_DE_RESPALDO = 6;
+
+/** "de las 12:31", o "de ayer a las 22:10" si no es de hoy. */
+function horaDeReloj(iso: string): string {
+  const fecha = new Date(iso);
+  const reloj = fecha.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const esDeHoy = fecha.toDateString() === new Date().toDateString();
+  return esDeHoy ? `de las ${reloj}` : `del ${fecha.toLocaleDateString("es-AR", { day: "numeric", month: "numeric" })} a las ${reloj}`;
+}
 
 export default function App() {
   const [lote, setLote] = useState<Punto[]>(() => leer(CLAVES.lote, esLote, []));
@@ -31,40 +59,92 @@ export default function App() {
   const [vista, setVista] = useState<"mapa" | "corte">("mapa");
   const [tipoNuevo, setTipoNuevo] = useState<TipoPunto | null>(null);
   const [nombreNuevo, setNombreNuevo] = useState("");
-  const [pronostico, setPronostico] = useState<HoraClima[] | null>(null);
+  const [pronostico, setPronostico] = useState<PronosticoEnPantalla | null>(null);
   const [fallo, setFallo] = useState(false);
+  const [sinConexion, setSinConexion] = useState(false);
+  const [actualizando, setActualizando] = useState(false);
   const [intento, setIntento] = useState(0);
-  const [indice, setIndice] = useState(0);
+  /** La hora elegida en la tira. Null es la hora en curso. */
+  const [horaElegida, setHoraElegida] = useState<string | null>(null);
+  const [ubicacion, setUbicacion] = useState<{ punto: Punto; marca: number } | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [verAyuda, setVerAyuda] = useState(false);
 
   useEffect(() => guardar(CLAVES.lote, lote), [lote]);
   useEffect(() => guardar(CLAVES.puntos, puntos), [puntos]);
   useEffect(() => guardar(CLAVES.configuracion, config), [config]);
 
+  const enPantalla = useRef(pronostico);
+  useEffect(() => {
+    enPantalla.current = pronostico;
+  }, [pronostico]);
+
+  // Lo guardado se muestra enseguida, y lo nuevo lo reemplaza cuando llega. Si no hay
+  // señal, la app sigue andando con el último pronóstico que pudo traer.
   useEffect(() => {
     if (lote.length < 3) return;
     let vigente = true;
-    setPronostico(null);
+    const centro = centroDeLote(lote);
+    const clave = claveDeLugar(centro);
+    const ahora = new Date();
+
+    const guardado = leer<PronosticoGuardado | null>(
+      CLAVES.pronostico,
+      (dato): dato is PronosticoGuardado | null => esPronosticoGuardado(dato),
+      null,
+    );
+    let respaldo: PronosticoEnPantalla | null = null;
+    if (guardado !== null && guardado.clave === clave) {
+      const vigentes = horasVigentes(guardado.horas, guardado.desfaseSegundos, ahora);
+      if (vigentes.length >= HORAS_MINIMAS_DE_RESPALDO) {
+        respaldo = { clave, horas: vigentes, traido: guardado.traido };
+      }
+    }
+    const hayRespaldo = respaldo !== null;
+
     setFallo(false);
-    traerPronostico(centroDeLote(lote))
-      .then((horas) => {
+    setActualizando(true);
+    setPronostico((actual) => (actual?.clave === clave ? actual : respaldo));
+
+    traerPronostico(centro, ahora)
+      .then((nuevo) => {
         if (!vigente) return;
-        setPronostico(horas);
-        setIndice(0);
-        setFallo(horas.length === 0);
+        guardar(CLAVES.pronostico, { clave, ...nuevo } satisfies PronosticoGuardado);
+        setPronostico({ clave, horas: nuevo.horas, traido: nuevo.traido });
+        setSinConexion(false);
+        setFallo(nuevo.horas.length === 0);
       })
       .catch(() => {
-        if (vigente) setFallo(true);
+        if (!vigente) return;
+        if (enPantalla.current?.clave === clave || hayRespaldo) setSinConexion(true);
+        else setFallo(true);
+      })
+      .finally(() => {
+        if (vigente) setActualizando(false);
       });
+
     return () => {
       vigente = false;
     };
   }, [lote, intento]);
 
+  // El aviso se borra solo.
+  useEffect(() => {
+    if (!aviso) return;
+    const reloj = setTimeout(() => setAviso(null), 4500);
+    return () => clearTimeout(reloj);
+  }, [aviso]);
+
   const horas = useMemo(
-    () => (pronostico ?? []).map((clima) => evaluarHoraEnLote(evaluarHora(clima, config), lote, puntos)),
+    () => (pronostico?.horas ?? []).map((clima) => evaluarHoraEnLote(evaluarHora(clima, config), lote, puntos)),
     [pronostico, config, lote, puntos],
   );
   const ventana = useMemo(() => mejorVentana(horas.map((h) => h.color)), [horas]);
+  // Si la hora elegida ya pasó o no está en el pronóstico, se vuelve a la hora en curso.
+  const indice = Math.max(
+    0,
+    horas.findIndex((h) => h.evaluacion.clima.hora === horaElegida),
+  );
   const hora = horas[indice];
 
   const estado: Estado =
@@ -96,6 +176,22 @@ export default function App() {
     [borrador, modo, tipoNuevo, nombreNuevo],
   );
 
+  const irAMiUbicacion = () => {
+    if (!("geolocation" in navigator)) {
+      setAviso("Este navegador no informa la ubicación.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (posicion) =>
+        setUbicacion({
+          punto: { lat: posicion.coords.latitude, lon: posicion.coords.longitude },
+          marca: Date.now(),
+        }),
+      () => setAviso("No se pudo obtener tu ubicación. Revisá el permiso del navegador."),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  };
+
   // Para marcar el lote o un punto hace falta el mapa, se haya elegido o no el corte.
   const verCorte = vista === "corte" && conPronostico && modo !== "puntos" && hora !== undefined;
 
@@ -106,10 +202,17 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-dvh flex-col overflow-x-hidden bg-fondo text-texto">
-      <header className="flex items-baseline gap-2 bg-primario px-4 py-2.5 text-white">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-fondo text-texto">
+      <header className="flex items-center gap-2 bg-primario px-4 py-2 text-white">
         <h1 className="text-base leading-tight font-semibold">Derivapp</h1>
         <p className="text-xs font-medium text-white/70">AgroConnect</p>
+        <button
+          type="button"
+          onClick={() => setVerAyuda(true)}
+          className="ml-auto min-h-9 rounded-lg border border-white/40 px-3 text-xs font-semibold active:bg-white/15"
+        >
+          Cómo se calcula
+        </button>
       </header>
 
       <main className="relative min-h-0 flex-1">
@@ -126,6 +229,7 @@ export default function App() {
           // El panel cambia de alto al mostrar el pronóstico: ahí el mapa vuelve a encuadrar.
           encuadre={conPronostico ? 1 : 0}
           oculto={verCorte}
+          ubicacion={ubicacion}
           alTocar={alTocar}
         />
 
@@ -148,6 +252,31 @@ export default function App() {
             ))}
           </div>
         )}
+
+        {!verCorte && (
+          <button
+            type="button"
+            onClick={irAMiUbicacion}
+            aria-label="Ir a mi ubicación"
+            title="Ir a mi ubicación"
+            className="absolute bottom-8 left-3 z-[1100] grid size-11 place-items-center rounded-full bg-superficie text-primario shadow-md active:bg-fondo"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="6.5" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+              <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+
+        {aviso && (
+          <p
+            role="status"
+            className="absolute inset-x-3 bottom-3 z-[1200] rounded-lg bg-texto px-3 py-2 text-center text-sm font-medium text-white shadow-lg"
+          >
+            {aviso}
+          </p>
+        )}
       </main>
 
       <Panel
@@ -158,20 +287,29 @@ export default function App() {
         ventana={ventana}
         config={config}
         cantidadDePuntos={puntos.length}
-        alCambiarHora={setIndice}
+        horaDelPronostico={pronostico ? horaDeReloj(pronostico.traido) : ""}
+        sinConexion={sinConexion}
+        actualizando={actualizando}
+        alActualizar={() => setIntento((n) => n + 1)}
+        alIrAMiUbicacion={irAMiUbicacion}
+        alCambiarHora={(nuevo) => setHoraElegida(horas[nuevo]?.evaluacion.clima.hora ?? null)}
         alMarcar={() => {
           cerrarModo();
           setBorrador([]);
         }}
         alDeshacer={() => setBorrador((actual) => actual?.slice(0, -1) ?? null)}
         alConfirmar={() => {
-          if (borrador && borrador.length >= 3) setLote(borrador);
+          if (borrador && borrador.length >= 3) {
+            setLote(borrador);
+            setHoraElegida(null);
+          }
           setBorrador(null);
         }}
         alCancelar={() => setBorrador(null)}
         alVerEjemplo={() => {
           setLote(LOTE_DE_EJEMPLO);
           setPuntos(PUNTOS_DE_EJEMPLO);
+          setHoraElegida(null);
         }}
         alReintentar={() => setIntento((n) => n + 1)}
         alAbrirPuntos={() => setModo("puntos")}
@@ -192,6 +330,8 @@ export default function App() {
           <PanelEquipo config={config} hora={hora} alCambiar={setConfig} alCerrar={cerrarModo} />
         )}
       </Panel>
+
+      {verAyuda && <ComoSeCalcula alCerrar={() => setVerAyuda(false)} />}
     </div>
   );
 }

@@ -21,6 +21,15 @@ export interface RespuestaOpenMeteo {
   hourly: { time: string[] } & Record<(typeof VARIABLES)[number], Serie>;
 }
 
+/** Un pronóstico ya convertido, con lo necesario para volver a usarlo más tarde. */
+export interface Pronostico {
+  horas: HoraClima[];
+  /** Diferencia entre la hora del lugar y la hora UTC, en segundos. */
+  desfaseSegundos: number;
+  /** Cuándo se pidió, en formato ISO. */
+  traido: string;
+}
+
 export const HORAS_DE_PRONOSTICO = 72;
 
 /** La hora en punto del lugar del pronóstico, escrita como Open-Meteo: "2026-11-28T11:00". */
@@ -59,8 +68,22 @@ export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date):
   return horas;
 }
 
+/**
+ * De un pronóstico guardado, las horas que todavía no pasaron. Las horas se comparan
+ * como texto: en el formato de Open-Meteo, el orden alfabético es el orden del tiempo.
+ */
+export function horasVigentes(horas: HoraClima[], desfaseSegundos: number, ahora: Date): HoraClima[] {
+  const desde = horaLocal(ahora, desfaseSegundos);
+  return horas.filter((h) => h.hora >= desde);
+}
+
+/** Identifica un lugar con unos 100 m de precisión, para saber si lo guardado es de este lote. */
+export function claveDeLugar(lugar: Punto): string {
+  return `${lugar.lat.toFixed(3)},${lugar.lon.toFixed(3)}`;
+}
+
 /** Pide el pronóstico horario para un lugar. No hace falta clave. */
-export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise<HoraClima[]> {
+export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise<Pronostico> {
   const parametros = new URLSearchParams({
     latitude: lugar.lat.toFixed(4),
     longitude: lugar.lon.toFixed(4),
@@ -71,5 +94,10 @@ export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise
   });
   const respuesta = await fetch(`${SERVICIO}?${parametros}`);
   if (!respuesta.ok) throw new Error(`Open-Meteo respondió ${respuesta.status}`);
-  return convertirPronostico((await respuesta.json()) as RespuestaOpenMeteo, ahora);
+  const datos = (await respuesta.json()) as RespuestaOpenMeteo;
+  return {
+    horas: convertirPronostico(datos, ahora),
+    desfaseSegundos: datos.utc_offset_seconds,
+    traido: ahora.toISOString(),
+  };
 }

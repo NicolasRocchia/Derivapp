@@ -43,6 +43,8 @@ interface Props {
   encuadre: number;
   /** El mapa sigue montado pero no se ve: lo tapa el corte lateral. */
   oculto: boolean;
+  /** Dónde está el aplicador. La marca cambia cada vez que pide ir ahí. */
+  ubicacion: { punto: Punto; marca: number } | null;
   alTocar: (punto: Punto) => void;
 }
 
@@ -51,6 +53,7 @@ interface Capas {
   lote: L.LayerGroup;
   borrador: L.LayerGroup;
   puntos: L.LayerGroup;
+  ubicacion: L.LayerGroup;
 }
 
 export default function Mapa(props: Props) {
@@ -90,6 +93,7 @@ export default function Mapa(props: Props) {
       lote: L.layerGroup().addTo(m),
       borrador: L.layerGroup().addTo(m),
       puntos: L.layerGroup().addTo(m),
+      ubicacion: L.layerGroup().addTo(m),
     };
 
     m.on("click", (evento) => tocar.current({ lat: evento.latlng.lat, lon: evento.latlng.lng }));
@@ -216,6 +220,24 @@ export default function Mapa(props: Props) {
         .addTo(grupo);
     }
   }, [puntos, alcanzados, enRango]);
+
+  // Al pedir la ubicación, el mapa va hasta ahí y la marca con un punto azul.
+  useEffect(() => {
+    const m = mapa.current;
+    const grupo = capas.current?.ubicacion;
+    if (!m || !grupo || !props.ubicacion) return;
+    grupo.clearLayers();
+    L.circleMarker(aLatLng(props.ubicacion.punto), {
+      pane: "borrador",
+      interactive: false,
+      radius: 7,
+      color: BLANCO,
+      weight: 2.5,
+      fillColor: "#1d6fd6",
+      fillOpacity: 1,
+    }).addTo(grupo);
+    m.setView(aLatLng(props.ubicacion.punto), Math.max(m.getZoom(), 15));
+  }, [props.ubicacion]);
 
   // Leaflet le agrega sus clases al nodo del mapa. Si React le cambiara el className,
   // se las pisaría y el mapa quedaría en blanco: lo que cambia va en el envoltorio.
