@@ -48,13 +48,23 @@ export function envolventeConvexa(puntos: Punto[]): Punto[] {
   return [...mitad(p), ...mitad([...p].reverse())];
 }
 
+/** Cada cuántos grados se corre una copia del lote para armar el arco de la zona. */
+const PASO_DEL_ARCO = 5;
+
 /**
  * Zona de deriva: la envolvente del lote y de sus copias corridas `alcance` metros
- * en tres rumbos, el eje y el eje más y menos la apertura. Incluye al lote.
+ * en todos los rumbos de la apertura, de a 5 grados. Incluye al lote.
+ *
+ * Con solo tres rumbos, la envolvente unía los extremos con una cuerda y dejaba afuera
+ * la panza del arco: con 25 grados de apertura quedaba un 2 % corta en el medio.
  */
 export function zonaDeDeriva(lote: Punto[], alcance: number, rumbo: number, apertura: number): Punto[] {
   if (lote.length < 3 || !(alcance > 0)) return [];
-  const rumbos = [rumbo - apertura, rumbo, rumbo + apertura];
+  const pasos = Math.max(1, Math.ceil((2 * apertura) / PASO_DEL_ARCO));
+  const rumbos =
+    apertura > 0
+      ? Array.from({ length: pasos + 1 }, (_, i) => rumbo - apertura + (2 * apertura * i) / pasos)
+      : [rumbo];
   const corridos = rumbos.flatMap((r) => lote.map((vertice) => desplazar(vertice, alcance, r)));
   return envolventeConvexa([...lote, ...corridos]);
 }

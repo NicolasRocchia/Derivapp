@@ -58,6 +58,15 @@ describe("geometría", () => {
     expect(puntoEnPoligono(alCostado, zonaDeDeriva(lote, 100, 180, 25))).toBe(true);
   });
 
+  it("la zona sigue el arco completo de la apertura, no una cuerda entre sus extremos", () => {
+    // A 99 m de la esquina sudeste, a mitad de camino entre el eje y el borde de la apertura.
+    // Con solo tres rumbos la zona llegaba ahí a 97,6 m y este punto quedaba afuera.
+    const sudeste = desplazar(esquina, 200, 90);
+    const enElArco = desplazar(sudeste, 99, 167.5);
+    expect(puntoEnPoligono(enElArco, zonaDeDeriva(lote, 100, 180, 25))).toBe(true);
+    expect(puntoEnPoligono(desplazar(sudeste, 101, 167.5), zonaDeDeriva(lote, 100, 180, 25))).toBe(false);
+  });
+
   it("la distancia a sotavento es el menor alcance que toca al punto", () => {
     const alSur = desplazar(desplazar(esquina, 100, 90), 60, 180);
     expect(distanciaASotavento(alSur, lote, 180, 15)).toBeCloseTo(60, 0);
