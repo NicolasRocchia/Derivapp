@@ -23,6 +23,11 @@ body,
   height: 100%;
 }
 
+/* Mientras se marca el lote, el mapa muestra una cruz en lugar de la mano. */
+.mapa-marcando .leaflet-grab {
+  cursor: crosshair;
+}
+
 body {
   margin: 0;
   background: var(--color-fondo);

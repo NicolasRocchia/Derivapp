@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { desplazar, distancia, envolventeConvexa, puntoEnPoligono, zonaDeDeriva } from "./geometria";
+import {
+  centroDeLote,
+  desplazar,
+  distancia,
+  envolventeConvexa,
+  puntoEnPoligono,
+  zonaDeDeriva,
+} from "./geometria";
 import type { Punto } from "./tipos";
 
 const esquina: Punto = { lat: -33.02, lon: -60.88 };
@@ -19,6 +26,11 @@ describe("geometría", () => {
     expect(desplazar(esquina, 500, 90).lon).toBeGreaterThan(esquina.lon);
     expect(distancia(esquina, desplazar(esquina, 500, 90))).toBeCloseTo(500, 0);
     expect(distancia(esquina, desplazar(esquina, 500, 225))).toBeCloseTo(500, 0);
+  });
+
+  it("el centro del lote es el promedio de sus vértices", () => {
+    const c = centroDeLote(lote);
+    expect(distancia(c, centro)).toBeLessThan(0.5);
   });
 
   it("la envolvente descarta los puntos interiores", () => {

@@ -19,6 +19,12 @@ export function distancia(a: Punto, b: Punto): number {
   return Math.hypot(norte, este);
 }
 
+/** El centro de un lote, como promedio de sus vértices. Alcanza para pedir el pronóstico. */
+export function centroDeLote(lote: Punto[]): Punto {
+  const suma = lote.reduce((s, p) => ({ lat: s.lat + p.lat, lon: s.lon + p.lon }), { lat: 0, lon: 0 });
+  return { lat: suma.lat / lote.length, lon: suma.lon / lote.length };
+}
+
 /** Envolvente convexa, en sentido antihorario y sin repetir el primer punto. */
 export function envolventeConvexa(puntos: Punto[]): Punto[] {
   const p = [...puntos].sort((a, b) => a.lon - b.lon || a.lat - b.lat);
