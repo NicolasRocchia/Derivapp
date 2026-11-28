@@ -79,8 +79,10 @@ export default function Mapa(props: Props) {
     const m = L.map(nodo, { center: ZAVALLA, zoom: 14, zoomControl: false });
     // Abajo a la derecha: al alcance del pulgar y lejos de la cabecera.
     L.control.zoom({ position: "bottomright" }).addTo(m);
-    L.tileLayer(IMAGEN_SATELITAL, { maxZoom: 19, attribution: "Imágenes: Esri" }).addTo(m);
-    L.tileLayer(NOMBRES, { maxZoom: 19 }).addTo(m);
+    // crossOrigin: el servidor de Esri lo permite, y así el service worker puede guardar
+    // cada imagen con su tamaño real en lugar de reservarle varios megas.
+    L.tileLayer(IMAGEN_SATELITAL, { maxZoom: 19, attribution: "Imágenes: Esri", crossOrigin: true }).addTo(m);
+    L.tileLayer(NOMBRES, { maxZoom: 19, crossOrigin: true }).addTo(m);
 
     // Un plano por capa, para que el borde del lote quede arriba de la zona
     // y los puntos sensibles arriba de todo.
