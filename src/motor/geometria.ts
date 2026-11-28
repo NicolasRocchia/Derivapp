@@ -59,6 +59,32 @@ export function zonaDeDeriva(lote: Punto[], alcance: number, rumbo: number, aper
   return envolventeConvexa([...lote, ...corridos]);
 }
 
+/**
+ * A cuántos metros del lote queda un punto en la dirección de la deriva: el menor
+ * alcance con el que la zona lo toca. Cero si está dentro del lote, y null si la zona
+ * no lo toca ni con el tope, porque queda a un costado o a barlovento.
+ */
+export function distanciaASotavento(
+  punto: Punto,
+  lote: Punto[],
+  rumbo: number,
+  apertura: number,
+  tope = 2000,
+): number | null {
+  if (lote.length < 3) return null;
+  if (puntoEnPoligono(punto, envolventeConvexa(lote))) return 0;
+  if (!puntoEnPoligono(punto, zonaDeDeriva(lote, tope, rumbo, apertura))) return null;
+
+  let cerca = 0;
+  let lejos = tope;
+  for (let i = 0; i < 18; i++) {
+    const medio = (cerca + lejos) / 2;
+    if (puntoEnPoligono(punto, zonaDeDeriva(lote, medio, rumbo, apertura))) lejos = medio;
+    else cerca = medio;
+  }
+  return lejos;
+}
+
 export function puntoEnPoligono(punto: Punto, poligono: Punto[]): boolean {
   let dentro = false;
   for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {

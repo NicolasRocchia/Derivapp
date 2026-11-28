@@ -9,11 +9,11 @@
 /** Constante de von Kármán. */
 const KAPPA = 0.4;
 /** Rugosidad de un terreno abierto con cultivo bajo, en metros. */
-const RUGOSIDAD = 0.03;
+export const RUGOSIDAD = 0.03;
 /** Velocidad de caída de Stokes: m/s por cada µm² de diámetro al cuadrado. */
-const STOKES = 3.0e-5;
+export const STOKES = 3.0e-5;
 /** Lo que pierde d² por segundo y por grado de Delta T, en µm². */
-const EVAPORACION = 80;
+export const EVAPORACION = 80;
 /** Desvío estándar del logaritmo natural del diámetro, en una distribución por volumen. */
 const ANCHO = 0.62;
 /** Distancia a la que las tablas de deriva dan cerca de 0,1 % de la dosis, en metros. */

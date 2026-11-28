@@ -3,6 +3,7 @@ import {
   centroDeLote,
   desplazar,
   distancia,
+  distanciaASotavento,
   envolventeConvexa,
   puntoEnPoligono,
   zonaDeDeriva,
@@ -55,6 +56,14 @@ describe("geometría", () => {
     const alCostado = desplazar(desplazar(desplazar(esquina, 200, 90), 15, 90), 80, 180);
     expect(puntoEnPoligono(alCostado, zonaDeDeriva(lote, 100, 180, 0))).toBe(false);
     expect(puntoEnPoligono(alCostado, zonaDeDeriva(lote, 100, 180, 25))).toBe(true);
+  });
+
+  it("la distancia a sotavento es el menor alcance que toca al punto", () => {
+    const alSur = desplazar(desplazar(esquina, 100, 90), 60, 180);
+    expect(distanciaASotavento(alSur, lote, 180, 15)).toBeCloseTo(60, 0);
+    // Con la deriva yendo al norte, ese punto queda a barlovento.
+    expect(distanciaASotavento(alSur, lote, 0, 15)).toBeNull();
+    expect(distanciaASotavento(centro, lote, 180, 15)).toBe(0);
   });
 
   it("sin alcance o sin lote no hay zona", () => {
