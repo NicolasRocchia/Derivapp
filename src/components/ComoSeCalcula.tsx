@@ -85,6 +85,10 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
             Además, si la zona de deriva alcanza un punto sensible que marcaste, esa hora es roja aunque el
             clima sea ideal.
           </p>
+          <p>
+            Lo que no se sabe nunca da verde. Si al pronóstico le falta un dato, esa condición queda en
+            amarillo. Y con un pronóstico de más de 3 horas, ninguna hora se muestra en verde.
+          </p>
         </Seccion>
 
         <Seccion titulo="La zona de deriva">

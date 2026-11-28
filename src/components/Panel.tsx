@@ -8,6 +8,12 @@ import type { Ventana } from "@/motor/ventana";
 
 export type Estado = "inicio" | "marcando" | "cargando" | "error" | "listo" | "puntos" | "equipo";
 
+/**
+ * Por qué no se pudo traer el pronóstico. "saturado" es que Open-Meteo rechazó la red
+ * por exceso de consultas: se dice aparte porque revisar la conexión no lo arregla.
+ */
+export type Falla = "conexion" | "saturado";
+
 interface Props {
   estado: Estado;
   /** Cuántas esquinas lleva marcadas el lote en curso. */
@@ -19,8 +25,10 @@ interface Props {
   cantidadDePuntos: number;
   /** De cuándo es el pronóstico que se ve, ya escrito: "de las 12:31". */
   horaDelPronostico: string;
-  /** No se pudo actualizar y se muestra el último pronóstico guardado. */
-  sinConexion: boolean;
+  /** Por qué falló el último pedido. Si igual hay pronóstico a la vista, es el guardado. */
+  falla: Falla | null;
+  /** El pronóstico tiene más de 3 horas: se muestra con aviso y sin horas verdes. */
+  pronosticoViejo: boolean;
   actualizando: boolean;
   alActualizar: () => void;
   alIrAMiUbicacion: () => void;
@@ -56,15 +64,56 @@ interface PropsDeDetalle {
   hora: HoraEnLote;
   config: Configuracion;
   horaDelPronostico: string;
-  sinConexion: boolean;
+  falla: Falla | null;
+  pronosticoViejo: boolean;
 }
 
-function Detalle({ hora, config, horaDelPronostico, sinConexion }: PropsDeDetalle) {
+type PropsDeNota = Omit<PropsDeDetalle, "hora" | "config">;
+
+const SIN_SERVICIO: Record<Falla, string> = {
+  conexion: "Sin conexión",
+  saturado: "Open-Meteo no acepta más consultas desde esta red por ahora",
+};
+
+/** De cuándo es el pronóstico. Si es viejo o no se pudo actualizar, se dice bien a la vista. */
+function NotaDelPronostico({ horaDelPronostico, falla, pronosticoViejo }: PropsDeNota) {
+  if (pronosticoViejo) {
+    return (
+      <p className="text-xs font-semibold text-precaucion">
+        Pronóstico viejo, {horaDelPronostico}. Con datos de más de 3 horas ninguna hora se muestra en verde.
+      </p>
+    );
+  }
+  if (falla) {
+    return (
+      <p className="text-xs font-semibold text-precaucion">
+        {SIN_SERVICIO[falla]}: se muestra el pronóstico {horaDelPronostico}.
+      </p>
+    );
+  }
+  return <p className="text-xs text-texto-suave">Pronóstico de Open-Meteo, {horaDelPronostico}.</p>;
+}
+
+function Detalle({ hora, config, ...nota }: PropsDeDetalle) {
   const { clima, semaforo, rumboDeriva } = hora.evaluacion;
   const avisos = semaforo.motivos.filter((m) => m.nivel !== "ok");
+  // Una advertencia sobre el pronóstico va arriba de todo, para que no quede escondida
+  // debajo del detalle. La nota común, que solo dice de dónde sale el dato, va al final.
+  const conAdvertencia = nota.pronosticoViejo || nota.falla !== null;
+
+  if (semaforo.sinDatos) {
+    return (
+      <div className="space-y-1.5 text-sm">
+        {conAdvertencia && <NotaDelPronostico {...nota} />}
+        <p>El pronóstico no trae datos para esta hora, así que no se puede evaluar.</p>
+        {!conAdvertencia && <NotaDelPronostico {...nota} />}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-1.5 text-sm">
+      {conAdvertencia && <NotaDelPronostico {...nota} />}
       <p>
         {semaforo.calma
           ? "Calma: la deriva no tiene dirección."
@@ -95,13 +144,7 @@ function Detalle({ hora, config, horaDelPronostico, sinConexion }: PropsDeDetall
 
       <p className="text-texto-suave">{textoDeAlcance(hora, config)}</p>
 
-      {sinConexion ? (
-        <p className="text-xs font-semibold text-precaucion">
-          Sin conexión: se muestra el pronóstico {horaDelPronostico}.
-        </p>
-      ) : (
-        <p className="text-xs text-texto-suave">Pronóstico de Open-Meteo, {horaDelPronostico}.</p>
-      )}
+      {!conAdvertencia && <NotaDelPronostico {...nota} />}
     </div>
   );
 }
@@ -171,7 +214,11 @@ export default function Panel(props: Props) {
 
       {estado === "error" && (
         <div className="space-y-3">
-          <p className="text-sm">No se pudo traer el pronóstico. Revisá la conexión y probá de nuevo.</p>
+          <p className="text-sm">
+            {props.falla === "saturado"
+              ? "Open-Meteo, el servicio del pronóstico, no acepta más consultas desde esta red por ahora. Suele pasar en un WiFi que comparte mucha gente. Probá con los datos del teléfono o en un rato."
+              : "No se pudo traer el pronóstico. Revisá la conexión y probá de nuevo."}
+          </p>
           <button type="button" className={BOTON_PRINCIPAL} onClick={props.alReintentar}>
             Reintentar
           </button>
@@ -208,7 +255,8 @@ export default function Panel(props: Props) {
               hora={hora}
               config={config}
               horaDelPronostico={props.horaDelPronostico}
-              sinConexion={props.sinConexion}
+              falla={props.falla}
+              pronosticoViejo={props.pronosticoViejo}
             />
           </div>
 
