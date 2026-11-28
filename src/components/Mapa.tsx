@@ -41,6 +41,8 @@ interface Props {
   apuntando: boolean;
   /** Cambia cuando hay que volver a encuadrar el lote. */
   encuadre: number;
+  /** El mapa sigue montado pero no se ve: lo tapa el corte lateral. */
+  oculto: boolean;
   alTocar: (punto: Punto) => void;
 }
 
@@ -53,6 +55,11 @@ interface Capas {
 
 export default function Mapa(props: Props) {
   const { lote, borrador, zona, zonaMaxima, nivel, puntos, alcanzados, enRango, apuntando, encuadre, alTocar } = props;
+  const clasesDelEnvoltorio = [
+    "absolute inset-0",
+    borrador || apuntando ? "mapa-marcando" : "",
+    props.oculto ? "invisible" : "",
+  ].join(" ");
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capas = useRef<Capas | null>(null);
@@ -213,7 +220,7 @@ export default function Mapa(props: Props) {
   // Leaflet le agrega sus clases al nodo del mapa. Si React le cambiara el className,
   // se las pisaría y el mapa quedaría en blanco: lo que cambia va en el envoltorio.
   return (
-    <div className={`absolute inset-0 ${borrador || apuntando ? "mapa-marcando" : ""}`}>
+    <div className={clasesDelEnvoltorio}>
       <div ref={contenedor} className="h-full w-full" role="application" aria-label="Mapa del lote" />
     </div>
   );

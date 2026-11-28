@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import CorteLateral from "@/components/CorteLateral";
 import Mapa from "@/components/Mapa";
 import Panel from "@/components/Panel";
 import type { Estado } from "@/components/Panel";
@@ -26,6 +27,7 @@ export default function App() {
   );
   const [borrador, setBorrador] = useState<Punto[] | null>(null);
   const [modo, setModo] = useState<Modo>("principal");
+  const [vista, setVista] = useState<"mapa" | "corte">("mapa");
   const [tipoNuevo, setTipoNuevo] = useState<TipoPunto | null>(null);
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [pronostico, setPronostico] = useState<HoraClima[] | null>(null);
@@ -93,6 +95,9 @@ export default function App() {
     [borrador, modo, tipoNuevo, nombreNuevo],
   );
 
+  // Para marcar el lote o un punto hace falta el mapa, se haya elegido o no el corte.
+  const verCorte = vista === "corte" && conPronostico && modo !== "puntos" && hora !== undefined;
+
   const cerrarModo = () => {
     setModo("principal");
     setTipoNuevo(null);
@@ -119,8 +124,27 @@ export default function App() {
           apuntando={modo === "puntos" && tipoNuevo !== null}
           // El panel cambia de alto al mostrar el pronóstico: ahí el mapa vuelve a encuadrar.
           encuadre={conPronostico ? 1 : 0}
+          oculto={verCorte}
           alTocar={alTocar}
         />
+
+        {verCorte && <CorteLateral hora={hora} config={config} lote={lote} puntos={puntos} />}
+
+        {conPronostico && modo !== "puntos" && (
+          <div className="absolute top-3 left-3 z-[1100] flex overflow-hidden rounded-lg bg-superficie text-xs font-semibold shadow-md">
+            {(["mapa", "corte"] as const).map((opcion) => (
+              <button
+                key={opcion}
+                type="button"
+                aria-pressed={vista === opcion}
+                onClick={() => setVista(opcion)}
+                className={`min-h-9 px-3 ${vista === opcion ? "bg-primario text-white" : "text-primario"}`}
+              >
+                {opcion === "mapa" ? "Mapa" : "De costado"}
+              </button>
+            ))}
+          </div>
+        )}
       </main>
 
       <Panel

@@ -11,6 +11,10 @@
   --color-primario: #2d4a2b;
   --color-primario-oscuro: #1f3320;
   --color-acento: #b8593a;
+  /* El corte lateral: cielo, cultivo y gota. */
+  --color-cielo: #eaf3f9;
+  --color-cultivo: #7da453;
+  --color-gota: #1d6fd6;
   --color-ok: #16a34a;
   --color-precaucion: #d97706;
   --color-no: #dc2626;
