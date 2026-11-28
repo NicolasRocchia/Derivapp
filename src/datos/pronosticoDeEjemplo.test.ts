@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "./ejemplo";
+import { horaLocal } from "./pronostico";
+import { CLAVE_DEL_EJEMPLO, pronosticoDeEjemplo, usaDatosDeEjemplo } from "./pronosticoDeEjemplo";
+import { TIEMPO_DE_EJEMPLO } from "./tiempoDeEjemplo";
+import { configuracionInicial } from "@/motor/equipos";
+import { evaluarHora } from "@/motor/hora";
+import { evaluarHoraEnLote } from "@/motor/lote";
+import { mejorVentana } from "@/motor/ventana";
+
+/** Un momento cualquiera, a esa hora de Zavalla. Las 0 de Zavalla son las 3 UTC. */
+const aLas = (hora: number) => new Date(Date.UTC(2027, 2, 10, hora + 3, 25));
+
+describe("tiempo de ejemplo guardado", () => {
+  it("son 96 horas completas, desde las 0 del primer día", () => {
+    const { time, ...series } = TIEMPO_DE_EJEMPLO.hourly;
+    expect(time).toHaveLength(96);
+    expect(time[0]).toBe("2026-11-24T00:00");
+    expect(time[95]).toBe("2026-11-27T23:00");
+    for (const serie of Object.values(series)) {
+      expect(serie).toHaveLength(96);
+      expect(serie.every((valor) => valor !== null)).toBe(true);
+    }
+  });
+});
+
+describe("pronóstico de ejemplo", () => {
+  it("empieza en la hora en curso y trae 72 horas, sea la hora que sea", () => {
+    for (let hora = 0; hora < 24; hora++) {
+      const ahora = aLas(hora);
+      const pronostico = pronosticoDeEjemplo(ahora);
+      expect(pronostico.horas).toHaveLength(72);
+      expect(pronostico.horas[0].hora).toBe(horaLocal(ahora, -10800));
+      expect(pronostico.horas.some((h) => h.sinDatos)).toBe(false);
+      expect(pronostico.traido).toBe(ahora.toISOString());
+    }
+  });
+
+  it("se alinea por la hora del día: la tarde cae de tarde y la madrugada, de madrugada", () => {
+    const { temperature_2m } = TIEMPO_DE_EJEMPLO.hourly;
+    const { horas } = pronosticoDeEjemplo(aLas(13));
+
+    expect(horas[0].hora).toBe("2027-03-10T13:00");
+    expect(horas[0].esDeDia).toBe(true);
+    expect(horas[0].temperatura).toBe(temperature_2m[13]);
+
+    // Trece horas después son las 2 de la madrugada del día siguiente.
+    expect(horas[13].hora).toBe("2027-03-11T02:00");
+    expect(horas[13].esDeDia).toBe(false);
+    expect(horas[13].temperatura).toBe(temperature_2m[26]);
+  });
+
+  it("muestra al menos una ventana verde, empiece a la hora que empiece", () => {
+    const config = configuracionInicial("autopropulsado");
+    for (let hora = 0; hora < 24; hora++) {
+      const colores = pronosticoDeEjemplo(aLas(hora)).horas.map(
+        (clima) => evaluarHoraEnLote(evaluarHora(clima, config), LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO).color,
+      );
+      expect(mejorVentana(colores)?.nivel).toBe("ok");
+    }
+  });
+});
+
+describe("cuándo se usan los datos de ejemplo", () => {
+  it("en el lote de ejemplo, si el pedido falló y no hay un pronóstico real", () => {
+    expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, false, true)).toBe(true);
+  });
+
+  it("nunca si hay un pronóstico real, ni si el pedido todavía no falló", () => {
+    expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, true, true)).toBe(false);
+    expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, false, false)).toBe(false);
+  });
+
+  it("nunca en el lote de un aplicador, aunque no haya pronóstico", () => {
+    expect(usaDatosDeEjemplo("-33.020,-60.877", false, true)).toBe(false);
+    expect(usaDatosDeEjemplo("", false, true)).toBe(false);
+  });
+});

@@ -27,6 +27,8 @@ interface Props {
   horaDelPronostico: string;
   /** Por qué falló el último pedido. Si igual hay pronóstico a la vista, es el guardado. */
   falla: Falla | null;
+  /** Lo que se ve son datos de ejemplo, no un pronóstico: pasa solo en el lote de ejemplo. */
+  deEjemplo: boolean;
   /** El pronóstico tiene más de 3 horas: se muestra con aviso y sin horas verdes. */
   pronosticoViejo: boolean;
   actualizando: boolean;
@@ -65,6 +67,7 @@ interface PropsDeDetalle {
   config: Configuracion;
   horaDelPronostico: string;
   falla: Falla | null;
+  deEjemplo: boolean;
   pronosticoViejo: boolean;
 }
 
@@ -75,8 +78,23 @@ const SIN_SERVICIO: Record<Falla, string> = {
   saturado: "Open-Meteo no acepta más consultas desde esta red por ahora",
 };
 
-/** De cuándo es el pronóstico. Si es viejo o no se pudo actualizar, se dice bien a la vista. */
-function NotaDelPronostico({ horaDelPronostico, falla, pronosticoViejo }: PropsDeNota) {
+const SIN_PRONOSTICO: Record<Falla, string> = {
+  conexion: "No hay conexión para traerlo.",
+  saturado: "Open-Meteo no acepta más consultas desde esta red por ahora.",
+};
+
+/**
+ * De cuándo es el pronóstico. Si son datos de ejemplo, si es viejo o si no se pudo
+ * actualizar, se dice bien a la vista.
+ */
+function NotaDelPronostico({ horaDelPronostico, falla, deEjemplo, pronosticoViejo }: PropsDeNota) {
+  if (deEjemplo) {
+    return (
+      <p className="text-xs font-semibold text-precaucion">
+        Datos de ejemplo, no el pronóstico de hoy. {SIN_PRONOSTICO[falla ?? "conexion"]}
+      </p>
+    );
+  }
   if (pronosticoViejo) {
     return (
       <p className="text-xs font-semibold text-precaucion">
@@ -99,7 +117,7 @@ function Detalle({ hora, config, ...nota }: PropsDeDetalle) {
   const avisos = semaforo.motivos.filter((m) => m.nivel !== "ok");
   // Una advertencia sobre el pronóstico va arriba de todo, para que no quede escondida
   // debajo del detalle. La nota común, que solo dice de dónde sale el dato, va al final.
-  const conAdvertencia = nota.pronosticoViejo || nota.falla !== null;
+  const conAdvertencia = nota.deEjemplo || nota.pronosticoViejo || nota.falla !== null;
 
   if (semaforo.sinDatos) {
     return (
@@ -233,7 +251,13 @@ export default function Panel(props: Props) {
         <div className="flex h-full flex-col gap-2.5">
           <div className={`rounded-xl border-l-4 px-3 py-2 ${CARTEL[hora.color]}`}>
             <p className="text-xs font-medium text-texto-suave">
-              {indice === 0 ? "Ahora · " : ""}
+              {props.deEjemplo && (
+                // Bien visible en cada hora: lo que sigue no es el pronóstico de hoy.
+                <span className="mr-1 rounded bg-texto px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
+                  Ejemplo
+                </span>
+              )}
+              {props.deEjemplo ? " " : indice === 0 ? "Ahora · " : ""}
               {etiquetaDeHora(hora.evaluacion.clima.hora)}
             </p>
             <p className="text-lg leading-tight font-semibold">{TITULO[hora.color]}</p>
@@ -256,6 +280,7 @@ export default function Panel(props: Props) {
               config={config}
               horaDelPronostico={props.horaDelPronostico}
               falla={props.falla}
+              deEjemplo={props.deEjemplo}
               pronosticoViejo={props.pronosticoViejo}
             />
           </div>

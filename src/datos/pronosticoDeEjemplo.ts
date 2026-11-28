@@ -1,0 +1,61 @@
+import { LOTE_DE_EJEMPLO } from "@/datos/ejemplo";
+import { claveDeLugar, convertirPronostico, horaLocal } from "@/datos/pronostico";
+import type { Pronostico, RespuestaOpenMeteo } from "@/datos/pronostico";
+import { TIEMPO_DE_EJEMPLO } from "@/datos/tiempoDeEjemplo";
+import { centroDeLote } from "@/motor/geometria";
+
+/*
+ * El pronóstico sale de Open-Meteo, y hay momentos en que no se puede traer: sin señal,
+ * o en un WiFi compartido al que el servicio le corta las consultas. Para que el ejemplo
+ * de Zavalla se pueda probar igual, la app trae guardados cuatro días de tiempo real.
+ *
+ * Son datos de ejemplo y la pantalla lo dice en cada hora. Nunca se guardan como si
+ * fueran un pronóstico, y nunca se usan para el lote de un aplicador.
+ */
+
+/** El lugar del lote de ejemplo, para reconocerlo. */
+export const CLAVE_DEL_EJEMPLO = claveDeLugar(centroDeLote(LOTE_DE_EJEMPLO));
+
+/**
+ * Cuándo se muestran datos de ejemplo en lugar de un pronóstico: solo en el lote de
+ * ejemplo, solo si el pedido falló y solo si no hay un pronóstico real para mostrar.
+ */
+export function usaDatosDeEjemplo(claveDelLote: string, hayPronosticoReal: boolean, falloElPedido: boolean): boolean {
+  return falloElPedido && !hayPronosticoReal && claveDelLote === CLAVE_DEL_EJEMPLO;
+}
+
+/**
+ * Arma un pronóstico con el tiempo de ejemplo, corrido para que empiece en la hora en
+ * curso. Se alinea por la hora del día: así el sol, el calor de la tarde y la inversión
+ * de la noche caen donde corresponde.
+ */
+export function pronosticoDeEjemplo(ahora = new Date()): Pronostico {
+  const desfase = TIEMPO_DE_EJEMPLO.utc_offset_seconds;
+  const marca = horaLocal(ahora, desfase);
+  const horaDelDia = Number(marca.slice(11, 13));
+  const primera = Date.parse(`${marca}:00Z`);
+
+  const h = TIEMPO_DE_EJEMPLO.hourly;
+  const desde = <T>(serie: T[]): T[] => serie.slice(horaDelDia);
+  const respuesta: RespuestaOpenMeteo = {
+    utc_offset_seconds: desfase,
+    hourly: {
+      // Las fechas guardadas se reemplazan por las de ahora en adelante.
+      time: desde(h.time).map((_, i) => new Date(primera + i * 3_600_000).toISOString().slice(0, 16)),
+      temperature_2m: desde(h.temperature_2m),
+      relative_humidity_2m: desde(h.relative_humidity_2m),
+      wind_speed_10m: desde(h.wind_speed_10m),
+      wind_direction_10m: desde(h.wind_direction_10m),
+      wind_gusts_10m: desde(h.wind_gusts_10m),
+      temperature_80m: desde(h.temperature_80m),
+      precipitation: desde(h.precipitation),
+      is_day: desde(h.is_day),
+    },
+  };
+
+  return {
+    horas: convertirPronostico(respuesta, ahora),
+    desfaseSegundos: desfase,
+    traido: ahora.toISOString(),
+  };
+}

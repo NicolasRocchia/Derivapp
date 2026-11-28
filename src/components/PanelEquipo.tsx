@@ -8,6 +8,8 @@ interface Props {
   config: Configuracion;
   /** La hora elegida: muestra al instante el efecto de cada cambio. */
   hora: HoraEnLote | undefined;
+  /** La hora sale de datos de ejemplo, no de un pronóstico. */
+  deEjemplo: boolean;
   alCambiar: (config: Configuracion) => void;
   alCerrar: () => void;
 }
@@ -24,7 +26,7 @@ function resumen(hora: HoraEnLote, aproximado: boolean): string {
 }
 
 /** Las palancas del aplicador: lo que puede cambiar él, además de esperar. */
-export default function PanelEquipo({ config, hora, alCambiar, alCerrar }: Props) {
+export default function PanelEquipo({ config, hora, deEjemplo, alCambiar, alCerrar }: Props) {
   const perfil = EQUIPOS[config.equipo];
 
   return (
@@ -43,6 +45,7 @@ export default function PanelEquipo({ config, hora, alCambiar, alCerrar }: Props
       {hora && (
         <div className={`rounded-xl border-l-4 px-3 py-1.5 ${CARTEL[hora.color]}`}>
           <p className="text-xs font-medium text-texto-suave">
+            {deEjemplo ? "Ejemplo · " : ""}
             {etiquetaDeHora(hora.evaluacion.clima.hora)} · {TITULO[hora.color]}
           </p>
           <p className="text-sm leading-snug font-semibold">{resumen(hora, perfil.aproximado)}</p>

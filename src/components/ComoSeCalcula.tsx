@@ -158,6 +158,11 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
               </a>
               .
             </li>
+            <li>
+              Datos de ejemplo: si el pronóstico no se puede traer, el ejemplo de Zavalla se muestra con el
+              tiempo que informó Open-Meteo para ese lugar del 24 al 27 de noviembre de 2026, y la pantalla
+              lo avisa en cada hora. Un lote tuyo nunca se evalúa con datos de ejemplo.
+            </li>
             <li>Imágenes satelitales: Esri.</li>
             <li>Umbrales del semáforo: los de AgroConnect, basados en trabajos de INTA EEA Oliveros.</li>
             <li>

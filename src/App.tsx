@@ -10,6 +10,7 @@ import PanelPuntos from "@/components/PanelPuntos";
 import { tipoDePunto } from "@/components/tiposDePunto";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "@/datos/ejemplo";
 import { ServicioSaturado, claveDeLugar, frescura, horaLocal, traerPronostico } from "@/datos/pronostico";
+import { pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
 import {
   CLAVES,
   esConfiguracion,
@@ -59,8 +60,8 @@ export default function App() {
   const [tipoNuevo, setTipoNuevo] = useState<TipoPunto | null>(null);
   const [nombreNuevo, setNombreNuevo] = useState("");
   const [pronostico, setPronostico] = useState<PronosticoGuardado | null>(null);
-  /** Por qué falló el último pedido del pronóstico. Null si salió bien. */
-  const [falla, setFalla] = useState<Falla | null>(null);
+  /** El último pedido del pronóstico que falló: para qué lugar y por qué. Null si salió bien. */
+  const [falla, setFalla] = useState<{ clave: string; tipo: Falla } | null>(null);
   const [actualizando, setActualizando] = useState(false);
   const [intento, setIntento] = useState(0);
   /** La hora elegida en la tira. Null es la hora en curso. */
@@ -101,7 +102,8 @@ export default function App() {
     const guardado = leer(CLAVES.pronostico, esPronosticoONada, null);
     const respaldo = guardado?.clave === clave ? guardado : null;
 
-    setFalla(null);
+    // La falla anterior no se borra al volver a pedir: si era de este lote, el aviso y
+    // los datos de ejemplo siguen a la vista hasta que el pedido nuevo termine.
     setActualizando(true);
     setPronostico((actual) => (actual?.clave === clave ? actual : respaldo));
 
@@ -111,9 +113,10 @@ export default function App() {
         const completo: PronosticoGuardado = { clave, ...nuevo };
         guardar(CLAVES.pronostico, completo);
         setPronostico(completo);
+        setFalla(null);
       })
       .catch((error: unknown) => {
-        if (vigente) setFalla(error instanceof ServicioSaturado ? "saturado" : "conexion");
+        if (vigente) setFalla({ clave, tipo: error instanceof ServicioSaturado ? "saturado" : "conexion" });
       })
       .finally(() => {
         if (vigente) setActualizando(false);
@@ -131,18 +134,26 @@ export default function App() {
     return () => clearTimeout(reloj);
   }, [aviso]);
 
+  const claveDelLote = useMemo(() => (lote.length >= 3 ? claveDeLugar(centroDeLote(lote)) : ""), [lote]);
+  const fallaDelLote = falla?.clave === claveDelLote ? falla.tipo : null;
+
   // Un pronóstico envejece: pasadas 3 horas no puede dar verde, y pasadas 12 no se usa.
   const edad = pronostico ? frescura(pronostico.traido, new Date(ahora)) : "vencido";
-  const pronosticoViejo = edad === "viejo";
+  // Si el pedido falló y no hay nada real para mostrar, el lote de ejemplo se ve con
+  // datos de ejemplo. Se arman con cada hora nueva, para que empiecen en la hora en curso.
+  const deEjemplo = usaDatosDeEjemplo(claveDelLote, edad !== "vencido", fallaDelLote !== null);
+  const ejemplo = useMemo(
+    () => (deEjemplo ? pronosticoDeEjemplo(new Date(horaDelReloj * 3_600_000)) : null),
+    [deEjemplo, horaDelReloj],
+  );
+  const mostrado = ejemplo ?? (edad !== "vencido" ? pronostico : null);
+  const pronosticoViejo = !deEjemplo && edad === "viejo";
   // Las horas que ya pasaron se sacan. La marca de la hora en curso cambia una vez por
   // hora, así que la tira no se recalcula con cada tic del reloj.
-  const horaEnCurso = pronostico ? horaLocal(new Date(ahora), pronostico.desfaseSegundos) : "";
+  const horaEnCurso = mostrado ? horaLocal(new Date(ahora), mostrado.desfaseSegundos) : "";
   const climas = useMemo(
-    () =>
-      pronostico && edad !== "vencido"
-        ? pronostico.horas.filter((h) => h.hora >= horaEnCurso)
-        : [],
-    [pronostico, edad, horaEnCurso],
+    () => (mostrado ? mostrado.horas.filter((h) => h.hora >= horaEnCurso) : []),
+    [mostrado, horaEnCurso],
   );
 
   const horas = useMemo(
@@ -348,7 +359,8 @@ export default function App() {
         config={config}
         cantidadDePuntos={puntos.length}
         horaDelPronostico={pronostico ? horaDeReloj(pronostico.traido) : ""}
-        falla={falla}
+        falla={fallaDelLote}
+        deEjemplo={deEjemplo}
         pronosticoViejo={pronosticoViejo}
         actualizando={actualizando}
         alActualizar={() => setIntento((n) => n + 1)}
@@ -382,7 +394,7 @@ export default function App() {
           />
         )}
         {estado === "equipo" && (
-          <PanelEquipo config={config} hora={hora} alCambiar={setConfig} alCerrar={cerrarModo} />
+          <PanelEquipo config={config} hora={hora} deEjemplo={deEjemplo} alCambiar={setConfig} alCerrar={cerrarModo} />
         )}
       </Panel>
 
