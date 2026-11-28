@@ -45,7 +45,9 @@ const AEREO: UmbralesEquipo = { vientoOk: 12, vientoPrecaucion: 15, rafagasOk: 1
 
 const LLUVIA_PRECAUCION = 0.5;
 
-const numero = (valor: number) => valor.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+// El viento se lee en enteros. El Delta T y la lluvia, con un decimal.
+const entero = (valor: number) => valor.toLocaleString("es-AR", { maximumFractionDigits: 0 });
+const decimal = (valor: number) => valor.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
 export function nivelViento(viento: number, aereo: boolean): Nivel {
   const u = aereo ? AEREO : TERRESTRE;
@@ -102,7 +104,8 @@ export function inversionTermica(
 }
 
 function textoViento(viento: number, nivel: Nivel): string {
-  const v = `${numero(viento)} km/h`;
+  // Por debajo de 10 km/h el decimal importa: 4,6 es viento bajo y 5 ya no.
+  const v = `${viento < 10 ? decimal(viento) : entero(viento)} km/h`;
   if (viento < VIENTO_CALMA) return `Calma, con viento de ${v}. La deriva queda flotando, sin dirección.`;
   if (viento < VIENTO_BAJO) return `Viento bajo, de ${v}.`;
   if (nivel === "ok") return `Viento de ${v}.`;
@@ -111,7 +114,7 @@ function textoViento(viento: number, nivel: Nivel): string {
 }
 
 function textoDeltaT(deltaT: number, viento: number, nivel: Nivel): string {
-  const d = `Delta T de ${numero(deltaT)} °C`;
+  const d = `Delta T de ${decimal(deltaT)} °C`;
   if (nivel === "ok") return `${d}.`;
   if (deltaT < cortesDeltaT(viento).optimoMin) return `${d}. Aire muy húmedo: la gota tarda en secarse.`;
   if (nivel === "precaucion") return `${d}. La gota fina empieza a evaporarse antes de llegar.`;
@@ -131,12 +134,12 @@ export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
 
   const motivos: Motivo[] = [
     { variable: "viento", nivel: viento, texto: textoViento(clima.viento, viento) },
-    { variable: "rafagas", nivel: rafagas, texto: `Ráfagas de ${numero(clima.rafagas)} km/h.` },
+    { variable: "rafagas", nivel: rafagas, texto: `Ráfagas de ${entero(clima.rafagas)} km/h.` },
     { variable: "deltaT", nivel: nivelDT, texto: textoDeltaT(deltaT, clima.viento, nivelDT) },
     {
       variable: "lluvia",
       nivel: lluvia,
-      texto: lluvia === "ok" ? "Sin lluvia." : `Llovió ${numero(clima.lluvia)} mm en la última hora.`,
+      texto: lluvia === "ok" ? "Sin lluvia." : `Llovió ${decimal(clima.lluvia)} mm en la última hora.`,
     },
     {
       variable: "inversion",
