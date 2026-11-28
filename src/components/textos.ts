@@ -2,6 +2,7 @@ import { numero } from "@/lib/formato";
 import { CLASES_GOTA, EQUIPOS, configuracionInicial } from "@/motor/equipos";
 import type { Alcance } from "@/motor/equipos";
 import type { HoraEnLote } from "@/motor/lote";
+import type { Variable } from "@/motor/semaforo";
 import type { Configuracion, Nivel } from "@/motor/tipos";
 
 /**
@@ -21,6 +22,34 @@ export const CARTEL: Record<Nivel, string> = {
 };
 
 export const FONDO: Record<Nivel, string> = { ok: "bg-ok", precaucion: "bg-precaucion", no: "bg-no" };
+
+const NOMBRE_DE_VARIABLE: Record<Variable, string> = {
+  viento: "viento",
+  rafagas: "ráfagas",
+  deltaT: "Delta T",
+  lluvia: "precipitación",
+  inversion: "inversión térmica",
+  datos: "sin datos del pronóstico",
+};
+
+/**
+ * Por qué la hora tiene ese color, en pocas palabras, para decirlo en el cartel:
+ * "Delta T · ráfagas", o "la deriva llega a un punto sensible". Solo entra lo que pesa
+ * tanto como el color de la hora: en una hora roja no se nombra lo que apenas es amarillo.
+ * Vacío si la hora es verde.
+ */
+export function causasDe(hora: HoraEnLote): string {
+  if (hora.color === "ok") return "";
+  const causas: string[] = [];
+  if (hora.color === "no" && hora.alcanzados.length > 0) causas.push("la deriva llega a un punto sensible");
+  if (hora.color === "precaucion" && hora.alcanzadosSoloMaximo.length > 0) {
+    causas.push("el alcance máximo llega a un punto sensible");
+  }
+  for (const motivo of hora.evaluacion.semaforo.motivos) {
+    if (motivo.nivel === hora.color) causas.push(NOMBRE_DE_VARIABLE[motivo.variable]);
+  }
+  return causas.join(" · ");
+}
 
 /**
  * Redondea los metros para no aparentar una precisión que el modelo no tiene:

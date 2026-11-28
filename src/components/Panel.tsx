@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Tira from "@/components/Tira";
-import { CARTEL, FONDO, TITULO, textoDeAlcance, textoDeConfiguracion } from "@/components/textos";
+import { CARTEL, FONDO, TITULO, causasDe, textoDeAlcance, textoDeConfiguracion } from "@/components/textos";
 import { cardinal, etiquetaDeBloque, etiquetaDeHora, numero } from "@/lib/formato";
 import type { HoraEnLote } from "@/motor/lote";
 import type { Configuracion } from "@/motor/tipos";
@@ -261,6 +261,8 @@ export default function Panel(props: Props) {
               {etiquetaDeHora(hora.evaluacion.clima.hora)}
             </p>
             <p className="text-lg leading-tight font-semibold">{TITULO[hora.color]}</p>
+            {/* El porqué va en el cartel: la lista de abajo puede quedar tapada en un teléfono chico. */}
+            {causasDe(hora) && <p className="mt-0.5 text-xs leading-snug font-medium text-texto">Por: {causasDe(hora)}</p>}
           </div>
 
           <button
