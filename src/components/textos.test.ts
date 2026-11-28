@@ -19,16 +19,17 @@ describe("textos del panel", () => {
     expect(textoDeDistancia({ minimo: 2640, maximo: 2640 })).toBe("unos 2.600 m");
   });
 
+  // Entre la altura y su unidad va un espacio que no se parte, para que no queden en dos renglones.
   it("la configuración se resume en una línea", () => {
     expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 0.5, dvm: 290 })).toBe(
-      "Autopropulsado · 0,5 m · gota media",
+      "Autopropulsado · 0,5 m · gota media",
     );
-    expect(textoDeConfiguracion({ equipo: "dron", altura: 2.5, dvm: 170 })).toBe("Dron · 2,5 m · gota fina");
+    expect(textoDeConfiguracion({ equipo: "dron", altura: 2.5, dvm: 170 })).toBe("Dron · 2,5 m · gota fina");
   });
 
   it("avisa cuando el aplicador movió la altura o la gota", () => {
     expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 1, dvm: 170 })).toBe(
-      "Autopropulsado (personalizado) · 1 m · gota fina",
+      "Autopropulsado (personalizado) · 1 m · gota fina",
     );
   });
 });
