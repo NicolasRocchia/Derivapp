@@ -20,6 +20,7 @@ import {
   leer,
 } from "@/lib/guardado";
 import type { PronosticoGuardado } from "@/lib/guardado";
+import { useVersionNueva } from "@/lib/versionNueva";
 import { configuracionInicial } from "@/motor/equipos";
 import { areaDeLote, centroDeLote } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
@@ -69,6 +70,7 @@ export default function App() {
   const [verAyuda, setVerAyuda] = useState(false);
   /** Cuántas veces se pidió volver a encuadrar el mapa. */
   const [encuadres, setEncuadres] = useState(0);
+  const version = useVersionNueva();
 
   // El reloj de la app. Sin él, una pantalla abierta desde el mediodía seguiría llamando
   // "ahora" a las 12 a las tres de la tarde. También se pone en hora al volver a la app.
@@ -244,6 +246,19 @@ export default function App() {
           Cómo se calcula
         </button>
       </header>
+
+      {version.disponible && (
+        <div className="flex items-center justify-between gap-3 bg-acento px-4 py-1.5 text-sm font-medium text-white">
+          <span>Hay una versión nueva de Derivapp.</span>
+          <button
+            type="button"
+            onClick={version.actualizar}
+            className="min-h-11 shrink-0 rounded-lg bg-white px-3 text-sm font-semibold text-acento"
+          >
+            Actualizar
+          </button>
+        </div>
+      )}
 
       <main className="relative min-h-0 flex-1">
         <Mapa

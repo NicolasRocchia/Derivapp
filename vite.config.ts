@@ -10,10 +10,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // El service worker nuevo se aplica solo. Lo que marca el aplicador vive en el
-      // teléfono, así que una recarga no le hace perder nada.
-      registerType: "autoUpdate",
-      // El registro es manual, en main.tsx.
+      // Una versión nueva no se aplica sola: con "autoUpdate" el plugin recarga la página,
+      // y una recarga a mitad de marcar un lote haría perder las esquinas. La app avisa
+      // y el aplicador actualiza cuando quiere.
+      registerType: "prompt",
+      // El registro es manual, en src/lib/versionNueva.ts.
       injectRegister: null,
       // El manifiesto ya está escrito a mano en public/.
       manifest: false,
