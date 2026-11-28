@@ -31,8 +31,8 @@ export function textoDeAlcance(hora: HoraEnLote, config: Configuracion): string 
   const aproximado = EQUIPOS[config.equipo].aproximado ? " (aproximado)" : "";
   return (
     `Alcance estimado: ${textoDeDistancia(alcance)}${aproximado}. ` +
-    `Las gotas de menos de ${numero(diametroCritico)} µm no llegan al cultivo: ` +
-    `son el ${numero(fraccionEnAire * 100, 1)} % del caldo.`
+    `No llegan al cultivo las gotas de menos de ${numero(diametroCritico)} µm: ` +
+    `el ${numero(fraccionEnAire * 100, 1)} % del caldo.`
   );
 }
 

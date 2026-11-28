@@ -93,7 +93,7 @@ export default function Panel(props: Props) {
     // Con el pronóstico a la vista el alto queda fijo: si cambiara con el texto de cada
     // hora o al abrir las palancas, el mapa saltaría.
     <section
-      className={`overflow-y-auto border-t border-black/10 bg-superficie px-4 pt-3 pb-4 ${
+      className={`overflow-y-auto border-t border-black/10 bg-superficie px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
         conPronostico ? "h-[50dvh]" : "max-h-[58dvh]"
       }`}
     >
@@ -156,7 +156,9 @@ export default function Panel(props: Props) {
       {(estado === "puntos" || estado === "equipo") && props.children}
 
       {estado === "listo" && hora && (
-        <div className="space-y-3">
+        // Tres franjas: arriba el cartel y la tira, abajo los botones, y en el medio el
+        // detalle, que es lo único que se desplaza cuando una hora trae muchos avisos.
+        <div className="flex h-full flex-col gap-2.5">
           <div className={`rounded-xl border-l-4 px-3 py-2 ${CARTEL[hora.color]}`}>
             <p className="text-xs font-medium text-texto-suave">
               {indice === 0 ? "Ahora · " : ""}
@@ -176,9 +178,11 @@ export default function Panel(props: Props) {
 
           <Tira horas={horas} indice={indice} ventana={ventana} alCambiar={props.alCambiarHora} />
 
-          <Detalle hora={hora} config={config} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <Detalle hora={hora} config={config} />
+          </div>
 
-          <div className="space-y-2 border-t border-black/10 pt-2">
+          <div className="space-y-1 border-t border-black/10 pt-2">
             <button
               type="button"
               onClick={props.alAbrirEquipo}
