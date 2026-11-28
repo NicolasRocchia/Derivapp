@@ -21,7 +21,7 @@ import {
 } from "@/lib/guardado";
 import type { PronosticoGuardado } from "@/lib/guardado";
 import { configuracionInicial } from "@/motor/equipos";
-import { centroDeLote } from "@/motor/geometria";
+import { areaDeLote, centroDeLote } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
 import { evaluarHoraEnLote } from "@/motor/lote";
 import type { PuntoSensible, TipoPunto } from "@/motor/lote";
@@ -30,6 +30,9 @@ import type { Configuracion, Punto } from "@/motor/tipos";
 import { mejorVentana } from "@/motor/ventana";
 
 type Modo = "principal" | "puntos" | "equipo";
+
+/** Por debajo de esto no es un lote: son esquinas repetidas o en línea. En metros cuadrados. */
+const AREA_MINIMA_DE_LOTE = 100;
 
 /** "de las 12:31", o "del 27/11 a las 22:10" si no es de hoy. */
 function horaDeReloj(iso: string): string {
@@ -212,6 +215,10 @@ export default function App() {
 
   const confirmarLote = () => {
     if (!borrador || borrador.length < 3) return;
+    if (areaDeLote(borrador) < AREA_MINIMA_DE_LOTE) {
+      setAviso("Esas esquinas no arman un lote. Deshacé y marcalas siguiendo el borde.");
+      return;
+    }
     setLote(borrador);
     setHoraElegida(null);
     setBorrador(null);
