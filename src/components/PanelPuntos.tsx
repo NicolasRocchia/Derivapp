@@ -38,7 +38,7 @@ export default function PanelPuntos(props: Props) {
         </div>
         <p className="text-sm text-texto-suave">
           {tipoElegido
-            ? "Tocá el mapa en el lugar donde está."
+            ? "Tocá el mapa en el borde que queda más cerca del lote."
             : "Elegí qué querés marcar y después tocá el mapa."}
         </p>
       </div>

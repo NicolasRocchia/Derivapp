@@ -109,8 +109,8 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
             </li>
           </ol>
           <p>
-            La zona es el lote corrido esa distancia hacia donde va el viento. Se abre más cuando el viento es
-            flojo, porque cambia más de dirección.
+            La zona es el lote corrido esa distancia hacia donde va el viento, abierta en abanico. Se abre
+            más cuando el viento es flojo, porque cambia más de dirección.
           </p>
         </Seccion>
 
@@ -133,6 +133,14 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
             <li>
               Solo conoce los puntos sensibles que marcaste. Que el mapa no muestre nada no significa que no
               haya nada.
+            </li>
+            <li>
+              Un punto no tiene tamaño. Marcá el borde de la escuela o de las casas que queda más cerca del
+              lote, no el centro.
+            </li>
+            <li>
+              La física está simplificada y no se calibró con ensayos propios. Sirve para comparar, no para
+              certificar una distancia.
             </li>
             <li>
               No reemplaza la receta agronómica, la etiqueta del producto ni las distancias que fija la
@@ -169,8 +177,12 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
 
         <Seccion titulo="Tus datos">
           <p>
-            El lote, los puntos y la configuración quedan guardados en tu teléfono. Lo único que sale es la
-            ubicación aproximada del lote, para pedir el pronóstico.
+            El lote, los puntos y la configuración quedan guardados en tu teléfono. No hay cuentas ni
+            servidor propio.
+          </p>
+          <p>
+            Para funcionar, la app le pide el pronóstico a Open-Meteo con la ubicación del lote redondeada a
+            cerca de un kilómetro, y las imágenes del mapa a Esri según la zona que mirás.
           </p>
         </Seccion>
 
