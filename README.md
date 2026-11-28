@@ -37,12 +37,12 @@ El cálculo vive en `src/motor`, separado de la pantalla y cubierto por tests qu
 
 ## Demostración sin depender de la red
 
-Con `?demo` al final de la dirección, [derivapp.pages.dev/?demo](https://derivapp.pages.dev/?demo), la app arranca directo en el ejemplo de Zavalla con los datos de ejemplo guardados y no le pide nada a Open-Meteo. Las horas quedan rotuladas como ejemplo, y lo que el aplicador tenga guardado en el teléfono no se toca.
+Con `?demo` al final de la dirección, [derivapp.pages.dev/?demo](https://derivapp.pages.dev/?demo), la app arranca directo en el ejemplo de Zavalla con los datos de ejemplo guardados y con gota fina, y no le pide nada a Open-Meteo. Las horas quedan rotuladas como ejemplo, y lo que el aplicador tenga guardado en el teléfono no se toca.
 
 ## Datos de terceros
 
 - Pronóstico: [Open-Meteo](https://open-meteo.com/).
-- Datos de ejemplo: el tiempo de Zavalla del 24 al 27 de noviembre de 2026 según Open-Meteo, guardado en `src/datos/tiempoDeEjemplo.ts`. Se usa solo en el lote de ejemplo y solo cuando el pronóstico no se puede traer, y la pantalla lo avisa en cada hora.
+- Datos de ejemplo: cuatro días reales de noviembre de 2026 en Zavalla según Open-Meteo (el 23, el 25, el 15 y el 8), guardados en `src/datos/tiempoDeEjemplo.ts`. No son días seguidos: se eligieron para que el ejemplo muestre horas favorables, marginales y no recomendadas. Se usan solo en el lote de ejemplo, cuando el pronóstico no se puede traer o en la demostración, y la pantalla lo avisa en cada hora.
 - Imágenes satelitales: Esri World Imagery, las mismas que usa AgroConnect.
 - Escuelas, centro de salud y arroyo del ejemplo de Zavalla: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
