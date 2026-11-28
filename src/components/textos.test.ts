@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { textoDeConfiguracion, textoDeDistancia } from "./textos";
+import { redondearMetros, textoDeConfiguracion, textoDeDistancia } from "./textos";
 
 describe("textos del panel", () => {
-  it("la distancia se escribe como un valor o como un rango", () => {
-    expect(textoDeDistancia({ minimo: 67.2, maximo: 67.2 })).toBe("67 m");
-    expect(textoDeDistancia({ minimo: 47.6, maximo: 118.3 })).toBe("entre 48 y 118 m");
+  it("los metros se redondean para no aparentar una precisión que el modelo no tiene", () => {
+    expect(redondearMetros(6.4)).toBe(6);
+    expect(redondearMetros(10.3)).toBe(10);
+    expect(redondearMetros(67.2)).toBe(65);
+    expect(redondearMetros(68)).toBe(70);
+    expect(redondearMetros(152.6)).toBe(150);
+    expect(redondearMetros(2640)).toBe(2600);
+  });
+
+  it("la distancia se escribe como un valor o como un rango, siempre con «unos»", () => {
+    expect(textoDeDistancia({ minimo: 68, maximo: 68 })).toBe("unos 70 m");
+    expect(textoDeDistancia({ minimo: 47.6, maximo: 118.3 })).toBe("entre unos 50 y 120 m");
     expect(textoDeDistancia({ minimo: 0.6, maximo: 0.6 })).toBe("menos de 1 m");
+    expect(textoDeDistancia({ minimo: 0.4, maximo: 21 })).toBe("hasta unos 20 m");
+    expect(textoDeDistancia({ minimo: 2640, maximo: 2640 })).toBe("unos 2.600 m");
   });
 
   it("la configuración se resume en una línea", () => {

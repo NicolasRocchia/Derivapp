@@ -4,11 +4,14 @@ import type { Alcance } from "@/motor/equipos";
 import type { HoraEnLote } from "@/motor/lote";
 import type { Configuracion, Nivel } from "@/motor/tipos";
 
-/** Lo que dice el cartel según el color de la hora. */
+/**
+ * Lo que dice el cartel según el color de la hora. Describe las condiciones, no da
+ * permiso: la decisión de aplicar es del aplicador, con su receta y su ordenanza.
+ */
 export const TITULO: Record<Nivel, string> = {
-  ok: "Buen momento para aplicar",
-  precaucion: "Se puede, con precaución",
-  no: "No conviene aplicar",
+  ok: "Condiciones favorables",
+  precaucion: "Condiciones marginales",
+  no: "No recomendado",
 };
 
 export const CARTEL: Record<Nivel, string> = {
@@ -19,20 +22,37 @@ export const CARTEL: Record<Nivel, string> = {
 
 export const FONDO: Record<Nivel, string> = { ok: "bg-ok", precaucion: "bg-precaucion", no: "bg-no" };
 
-/** "67 m", o "entre 67 y 153 m" cuando el equipo da un rango. */
+/**
+ * Redondea los metros para no aparentar una precisión que el modelo no tiene:
+ * 68 pasa a 70, 152 a 150 y 2.640 a 2.600.
+ */
+export function redondearMetros(metros: number): number {
+  if (metros < 10) return Math.round(metros);
+  if (metros < 100) return Math.round(metros / 5) * 5;
+  if (metros < 1000) return Math.round(metros / 10) * 10;
+  return Math.round(metros / 100) * 100;
+}
+
+/** "unos 70 m", o "entre unos 50 y 120 m" cuando el equipo da un rango. */
 export function textoDeDistancia(alcance: Alcance): string {
-  if (alcance.maximo > alcance.minimo) return `entre ${numero(alcance.minimo)} y ${numero(alcance.maximo)} m`;
-  return alcance.minimo < 1 ? "menos de 1 m" : `${numero(alcance.minimo)} m`;
+  const minimo = redondearMetros(alcance.minimo);
+  const maximo = redondearMetros(alcance.maximo);
+  if (alcance.maximo < 1) return "menos de 1 m";
+  if (maximo > minimo) {
+    return alcance.minimo < 1 ? `hasta unos ${numero(maximo)} m` : `entre unos ${numero(minimo)} y ${numero(maximo)} m`;
+  }
+  return `unos ${numero(maximo)} m`;
 }
 
 export function textoDeAlcance(hora: HoraEnLote, config: Configuracion): string {
   const { alcance, diametroCritico, fraccionEnAire } = hora.evaluacion;
   if (alcance === null) return "Deriva difusa, de dirección incierta. No se dibuja zona.";
   const aproximado = EQUIPOS[config.equipo].aproximado ? " (aproximado)" : "";
+  const porcentaje = fraccionEnAire * 100;
   return (
-    `Alcance estimado: ${textoDeDistancia(alcance)}${aproximado}. ` +
-    `No llegan al cultivo las gotas de menos de ${numero(diametroCritico)} µm: ` +
-    `el ${numero(fraccionEnAire * 100, 1)} % del caldo.`
+    `Alcance orientativo: ${textoDeDistancia(alcance)}${aproximado}. ` +
+    `No llegan al cultivo las gotas de menos de unos ${numero(Math.round(diametroCritico / 5) * 5)} µm: ` +
+    `cerca del ${numero(porcentaje, porcentaje < 10 ? 1 : 0)} % del caldo.`
   );
 }
 

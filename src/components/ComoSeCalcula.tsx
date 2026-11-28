@@ -97,9 +97,9 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
               diámetro crítico. Depende del tamaño de gota que elegiste.
             </li>
             <li>
-              <strong>Alcance.</strong> Es la distancia a la que llegaría una milésima de la dosis. Está
-              anclado en las tablas de deriva que usan los reguladores europeos, y crece con la fracción en
-              el aire.
+              <strong>Alcance.</strong> Es una distancia de referencia, no una medición. Los ensayos de deriva
+              con pulverizadoras terrestres encuentran cerca de una milésima de la dosis a 30 m del lote. Ese
+              valor se escala según cuánto caldo queda en el aire, y por eso se muestra redondeado.
             </li>
           </ol>
           <p>

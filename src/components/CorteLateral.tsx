@@ -179,7 +179,7 @@ export default function CorteLateral({ hora, config, lote, puntos }: Props) {
         viewBox={`0 0 ${ANCHO} ${ALTO}`}
         className="min-h-0 w-full flex-1"
         role="img"
-        aria-label={`Corte lateral: ${EQUIPOS[config.equipo].nombre} a ${numero(config.altura, 1)} m. Las gotas de menos de ${numero(corte.critico)} micrones no llegan al cultivo.`}
+        aria-label={`Corte lateral: ${EQUIPOS[config.equipo].nombre} a ${numero(config.altura, 1)} m. Las gotas de menos de unos ${numero(Math.round(corte.critico / 5) * 5)} micrones no llegan al cultivo.`}
       >
         {/* Viento */}
         <g className="fill-texto-suave stroke-texto-suave">
