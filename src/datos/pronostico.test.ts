@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { claveDeLugar, convertirPronostico, horaLocal, horasVigentes } from "./pronostico";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  ServicioSaturado,
+  claveDeLugar,
+  convertirPronostico,
+  frescura,
+  horaLocal,
+  horasVigentes,
+  traerPronostico,
+} from "./pronostico";
 import type { RespuestaOpenMeteo } from "./pronostico";
 
 const respuesta: RespuestaOpenMeteo = {
@@ -105,5 +113,55 @@ describe("pronóstico guardado", () => {
     // A unos 25 m: mismo lugar. A 700 m: otro.
     expect(claveDeLugar({ lat: -33.0131, lon: -60.8772 })).toBe("-33.013,-60.877");
     expect(claveDeLugar({ lat: -33.02, lon: -60.87742 })).not.toBe("-33.013,-60.877");
+  });
+
+  it("un pronóstico es fresco hasta las 3 horas, viejo hasta las 12 y después vence", () => {
+    const traido = "2026-11-28T12:00:00.000Z";
+    expect(frescura(traido, new Date("2026-11-28T12:05:00Z"))).toBe("fresco");
+    expect(frescura(traido, new Date("2026-11-28T15:00:00Z"))).toBe("fresco");
+    expect(frescura(traido, new Date("2026-11-28T15:01:00Z"))).toBe("viejo");
+    expect(frescura(traido, new Date("2026-11-29T00:00:00Z"))).toBe("viejo");
+    expect(frescura(traido, new Date("2026-11-29T00:01:00Z"))).toBe("vencido");
+  });
+
+  it("una fecha que no se puede leer cuenta como vencida", () => {
+    expect(frescura("cualquier cosa", new Date("2026-11-28T12:05:00Z"))).toBe("vencido");
+  });
+});
+
+describe("pedido a Open-Meteo", () => {
+  const lugar = { lat: -33.01328, lon: -60.87742 };
+  const responder = (estado: number, cuerpo: unknown) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(cuerpo), { status: estado })),
+    );
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pide el lugar con dos decimales, para no revelar dónde está el lote", async () => {
+    responder(200, respuesta);
+    const pronostico = await traerPronostico(lugar, ahora);
+    expect(pronostico.horas[0].hora).toBe("2026-11-28T11:00");
+    expect(pronostico.traido).toBe(ahora.toISOString());
+
+    const pedido = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
+    expect(pedido.searchParams.get("latitude")).toBe("-33.01");
+    expect(pedido.searchParams.get("longitude")).toBe("-60.88");
+  });
+
+  it("un rechazo por exceso de consultas se distingue de las demás fallas", async () => {
+    responder(429, { error: true, reason: "Hourly API request limit exceeded." });
+    await expect(traerPronostico(lugar, ahora)).rejects.toBeInstanceOf(ServicioSaturado);
+
+    responder(500, {});
+    const falla: unknown = await traerPronostico(lugar, ahora).catch((error: unknown) => error);
+    expect(falla).toBeInstanceOf(Error);
+    expect(falla).not.toBeInstanceOf(ServicioSaturado);
+  });
+
+  it("una respuesta sin ninguna hora para evaluar es una falla, no un pronóstico vacío", async () => {
+    responder(200, { ...respuesta, hourly: { ...respuesta.hourly, wind_speed_10m: [null, null, null, null] } });
+    await expect(traerPronostico(lugar, ahora)).rejects.toThrow("sin horas");
   });
 });

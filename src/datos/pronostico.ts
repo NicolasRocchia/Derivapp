@@ -99,6 +99,24 @@ export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date):
   return horas;
 }
 
+/** Hasta esta antigüedad, un pronóstico puede dar verde. */
+export const HORAS_DE_FRESCURA = 3;
+/** Más viejo que esto, un pronóstico ya no se muestra. */
+export const HORAS_DE_VIGENCIA = 12;
+
+export type Frescura = "fresco" | "viejo" | "vencido";
+
+/**
+ * Qué tan viejo es un pronóstico. Uno fresco se usa tal cual. Uno viejo se muestra
+ * con aviso y sin horas verdes. Uno vencido no se muestra.
+ */
+export function frescura(traido: string, ahora: Date): Frescura {
+  const horas = (ahora.getTime() - Date.parse(traido)) / 3_600_000;
+  // La comparación también deja como vencida una fecha que no se pudo leer.
+  if (!(horas <= HORAS_DE_VIGENCIA)) return "vencido";
+  return horas > HORAS_DE_FRESCURA ? "viejo" : "fresco";
+}
+
 /**
  * De un pronóstico guardado, las horas que todavía no pasaron. Las horas se comparan
  * como texto: en el formato de Open-Meteo, el orden alfabético es el orden del tiempo.
@@ -113,22 +131,44 @@ export function claveDeLugar(lugar: Punto): string {
   return `${lugar.lat.toFixed(3)},${lugar.lon.toFixed(3)}`;
 }
 
-/** Pide el pronóstico horario para un lugar. No hace falta clave. */
+/** Cuánto se espera la respuesta antes de darla por perdida, en milisegundos. */
+const ESPERA_MAXIMA = 12_000;
+
+/**
+ * Open-Meteo rechazó el pedido porque llegaron demasiadas consultas desde la misma
+ * red. Pasa en un WiFi compartido por mucha gente, y no se arregla revisando la
+ * conexión: por eso se distingue de las demás fallas.
+ */
+export class ServicioSaturado extends Error {}
+
+/**
+ * Pide el pronóstico horario para un lugar. No hace falta clave.
+ * Las coordenadas viajan con dos decimales, cerca de un kilómetro: alcanza para la
+ * grilla del pronóstico y no revela dónde está exactamente el lote.
+ */
 export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise<Pronostico> {
   const parametros = new URLSearchParams({
-    latitude: lugar.lat.toFixed(4),
-    longitude: lugar.lon.toFixed(4),
+    latitude: lugar.lat.toFixed(2),
+    longitude: lugar.lon.toFixed(2),
     hourly: VARIABLES.join(","),
     wind_speed_unit: "kmh",
     timezone: "auto",
     forecast_days: "4",
   });
-  const respuesta = await fetch(`${SERVICIO}?${parametros}`);
-  if (!respuesta.ok) throw new Error(`Open-Meteo respondió ${respuesta.status}`);
-  const datos = (await respuesta.json()) as RespuestaOpenMeteo;
-  return {
-    horas: convertirPronostico(datos, ahora),
-    desfaseSegundos: datos.utc_offset_seconds,
-    traido: ahora.toISOString(),
-  };
+
+  // Sin este límite, una conexión que no responde dejaría la pantalla esperando para siempre.
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), ESPERA_MAXIMA);
+  try {
+    const respuesta = await fetch(`${SERVICIO}?${parametros}`, { signal: corte.signal });
+    if (respuesta.status === 429) throw new ServicioSaturado("Open-Meteo no acepta más consultas desde esta red");
+    if (!respuesta.ok) throw new Error(`Open-Meteo respondió ${respuesta.status}`);
+    const datos = (await respuesta.json()) as RespuestaOpenMeteo;
+    const horas = convertirPronostico(datos, ahora);
+    // Una respuesta sin horas útiles es una falla: no debe pisar un respaldo bueno.
+    if (!horas.some((hora) => !hora.sinDatos)) throw new Error("Open-Meteo respondió sin horas para evaluar");
+    return { horas, desfaseSegundos: datos.utc_offset_seconds, traido: ahora.toISOString() };
+  } finally {
+    clearTimeout(reloj);
+  }
 }
