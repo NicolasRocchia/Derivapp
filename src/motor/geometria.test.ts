@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { desplazar, distancia, envolventeConvexa, puntoEnPoligono, zonaDeDeriva } from "./geometria";
+import type { Punto } from "./tipos";
+
+const esquina: Punto = { lat: -33.02, lon: -60.88 };
+// Un lote cuadrado de 200 m de lado, con la esquina sudoeste en `esquina`.
+const lote: Punto[] = [
+  esquina,
+  desplazar(esquina, 200, 90),
+  desplazar(desplazar(esquina, 200, 90), 200, 0),
+  desplazar(esquina, 200, 0),
+];
+const centro = desplazar(desplazar(esquina, 100, 90), 100, 0);
+
+describe("geometría", () => {
+  it("desplazar corre el punto en metros y por rumbo", () => {
+    expect(desplazar(esquina, 111_320, 0).lat).toBeCloseTo(esquina.lat + 1, 6);
+    expect(desplazar(esquina, 500, 180).lat).toBeLessThan(esquina.lat);
+    expect(desplazar(esquina, 500, 90).lon).toBeGreaterThan(esquina.lon);
+    expect(distancia(esquina, desplazar(esquina, 500, 90))).toBeCloseTo(500, 0);
+    expect(distancia(esquina, desplazar(esquina, 500, 225))).toBeCloseTo(500, 0);
+  });
+
+  it("la envolvente descarta los puntos interiores", () => {
+    expect(envolventeConvexa([...lote, centro])).toHaveLength(4);
+  });
+
+  it("la zona se extiende hacia donde va la deriva", () => {
+    // Viento del norte: la deriva va al sur.
+    const zona = zonaDeDeriva(lote, 100, 180, 15);
+    const alSur = (metros: number) => desplazar(desplazar(esquina, 100, 90), metros, 180);
+    const alNorte = desplazar(centro, 150, 0);
+
+    expect(puntoEnPoligono(alSur(50), zona)).toBe(true);
+    expect(puntoEnPoligono(alSur(95), zona)).toBe(true);
+    expect(puntoEnPoligono(alSur(150), zona)).toBe(false);
+    expect(puntoEnPoligono(alNorte, zona)).toBe(false);
+    expect(puntoEnPoligono(centro, zona)).toBe(true);
+  });
+
+  it("la apertura ensancha la zona hacia los costados", () => {
+    // 80 m al sur del borde y 15 m al este del lote: adentro solo si la zona se abre.
+    const alCostado = desplazar(desplazar(desplazar(esquina, 200, 90), 15, 90), 80, 180);
+    expect(puntoEnPoligono(alCostado, zonaDeDeriva(lote, 100, 180, 0))).toBe(false);
+    expect(puntoEnPoligono(alCostado, zonaDeDeriva(lote, 100, 180, 25))).toBe(true);
+  });
+
+  it("sin alcance o sin lote no hay zona", () => {
+    expect(zonaDeDeriva(lote, 0, 180, 15)).toEqual([]);
+    expect(zonaDeDeriva(lote.slice(0, 2), 100, 180, 15)).toEqual([]);
+  });
+});
