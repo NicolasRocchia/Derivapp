@@ -27,35 +27,63 @@ describe("pronóstico de Open-Meteo", () => {
 
   it("arranca en la hora en curso y descarta las anteriores", () => {
     const horas = convertirPronostico(respuesta, ahora);
-    expect(horas[0]).toEqual({
-      hora: "2026-11-28T11:00",
-      viento: 10,
-      direccion: 0,
-      rafagas: 23,
-      temperatura: 29,
-      humedad: 44,
-      temperatura80: 26.1,
-      lluvia: 0,
-      esDeDia: true,
-    });
-  });
-
-  it("completa lo que falta: ráfagas con el viento y los 80 m sin dato", () => {
-    const [, mediodia] = convertirPronostico(respuesta, ahora);
-    expect(mediodia.rafagas).toBe(11);
-    expect(mediodia.temperatura80).toBeNull();
-    expect(mediodia.lluvia).toBe(0.2);
-  });
-
-  it("descarta las horas sin humedad, temperatura o viento", () => {
-    expect(convertirPronostico(respuesta, ahora).map((h) => h.hora)).toEqual([
-      "2026-11-28T11:00",
-      "2026-11-28T12:00",
-    ]);
+    expect(horas[0].hora).toBe("2026-11-28T11:00");
+    expect(horas[0]).toMatchObject({ viento: 10, direccion: 0, temperatura: 29, humedad: 44, temperatura80: 26.1 });
+    expect(horas[0].esDeDia).toBe(true);
   });
 
   it("si la hora en curso no está en la respuesta, arranca desde el principio", () => {
-    expect(convertirPronostico(respuesta, new Date("2027-01-01T00:00:00Z"))).toHaveLength(3);
+    expect(convertirPronostico(respuesta, new Date("2027-01-01T00:00:00Z"))).toHaveLength(4);
+  });
+});
+
+describe("ráfagas y precipitación: Open-Meteo las informa de la hora anterior", () => {
+  it("cada hora toma lo peor entre su marca y la siguiente", () => {
+    // La marca de las 11 trae lo que pasó de 10 a 11. Lo que pasa de 11 a 12 está en la de las 12.
+    const tormenta: RespuestaOpenMeteo = {
+      utc_offset_seconds: -10800,
+      hourly: {
+        ...respuesta.hourly,
+        relative_humidity_2m: [50, 44, 40, 38],
+        wind_gusts_10m: [8, 10, 30, 12],
+        precipitation: [0, 0, 4, 0],
+      },
+    };
+    const [once, doce, trece] = convertirPronostico(tormenta, ahora);
+    expect(once.rafagas).toBe(30);
+    expect(once.lluvia).toBe(4);
+    expect(doce.rafagas).toBe(30);
+    expect(doce.lluvia).toBe(4);
+    // La última hora no tiene marca siguiente: se queda con la propia.
+    expect(trece.rafagas).toBe(12);
+    expect(trece.lluvia).toBe(0);
+  });
+
+  it("si falta una de las dos marcas se usa la otra, y si faltan las dos queda sin dato", () => {
+    const [once, doce] = convertirPronostico(respuesta, ahora);
+    expect(once.rafagas).toBe(23);
+    expect(doce.rafagas).toBe(26);
+
+    const sinRafagas: RespuestaOpenMeteo = {
+      utc_offset_seconds: -10800,
+      hourly: { ...respuesta.hourly, wind_gusts_10m: [null, null, null, null], precipitation: [null, null, null, null] },
+    };
+    const [primera] = convertirPronostico(sinRafagas, ahora);
+    expect(primera.rafagas).toBeNull();
+    expect(primera.lluvia).toBeNull();
+  });
+});
+
+describe("datos que faltan", () => {
+  it("la temperatura a 80 m que falta queda como dato faltante", () => {
+    const [, doce] = convertirPronostico(respuesta, ahora);
+    expect(doce.temperatura80).toBeNull();
+  });
+
+  it("una hora sin humedad, temperatura o viento conserva su lugar, marcada sin datos", () => {
+    const horas = convertirPronostico(respuesta, ahora);
+    expect(horas.map((h) => h.hora)).toEqual(["2026-11-28T11:00", "2026-11-28T12:00", "2026-11-28T13:00"]);
+    expect(horas.map((h) => h.sinDatos === true)).toEqual([false, false, true]);
   });
 });
 
@@ -63,10 +91,11 @@ describe("pronóstico guardado", () => {
   const horas = convertirPronostico(respuesta, new Date("2026-11-28T13:00:00Z"));
 
   it("de lo guardado se usan solo las horas que no pasaron", () => {
-    expect(horas.map((h) => h.hora)).toEqual(["2026-11-28T10:00", "2026-11-28T11:00", "2026-11-28T12:00"]);
-    // A las 15:10 UTC son las 12:10 en Zavalla: queda solo la hora de las 12.
+    expect(horas).toHaveLength(4);
+    // A las 15:10 UTC son las 12:10 en Zavalla: quedan las horas de las 12 y de las 13.
     expect(horasVigentes(horas, -10800, new Date("2026-11-28T15:10:00Z")).map((h) => h.hora)).toEqual([
       "2026-11-28T12:00",
+      "2026-11-28T13:00",
     ]);
     expect(horasVigentes(horas, -10800, new Date("2026-11-29T15:10:00Z"))).toEqual([]);
   });

@@ -7,11 +7,12 @@ import type { HoraEnLote } from "@/motor/lote";
  */
 export default function IndicadorDeViento({ hora }: { hora: HoraEnLote }) {
   const { clima, semaforo, rumboDeriva } = hora.evaluacion;
+  const sinFlecha = semaforo.sinDatos || semaforo.calma;
 
   return (
-    <div className="absolute top-3 right-3 z-[1100] flex min-h-9 items-center gap-1.5 rounded-lg bg-superficie px-2.5 text-xs font-semibold shadow-md">
-      {semaforo.calma ? (
-        <span>Calma</span>
+    <div className="absolute top-3 right-3 z-[1100] flex min-h-11 items-center gap-1.5 rounded-lg bg-superficie px-2.5 text-xs font-semibold shadow-md">
+      {sinFlecha ? (
+        <span>{semaforo.sinDatos ? "Sin datos" : "Calma"}</span>
       ) : (
         <>
           <svg

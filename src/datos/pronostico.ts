@@ -37,9 +37,24 @@ export function horaLocal(ahora: Date, desfaseSegundos: number): string {
   return `${new Date(ahora.getTime() + desfaseSegundos * 1000).toISOString().slice(0, 13)}:00`;
 }
 
+/** El mayor de dos datos que pueden faltar. Null solo si faltan los dos. */
+function elMayor(a: number | null | undefined, b: number | null | undefined): number | null {
+  if (a == null && b == null) return null;
+  return Math.max(a ?? Number.NEGATIVE_INFINITY, b ?? Number.NEGATIVE_INFINITY);
+}
+
 /**
  * Convierte la respuesta en las próximas 72 horas, empezando por la hora en curso.
- * Las horas sin viento, temperatura o humedad se descartan: sin eso no hay semáforo.
+ * Cada fila vale desde su marca hasta la siguiente.
+ *
+ * Open-Meteo informa el viento, la temperatura y la humedad del instante de la marca,
+ * pero las ráfagas y la precipitación de la hora ANTERIOR. Lo que pasa durante la fila
+ * está en la marca siguiente, así que se toma lo peor de las dos: la hora en curso y
+ * la que acaba de pasar, que deja el follaje mojado.
+ *
+ * Un dato que falta queda como null, nunca como un valor inocente. Y una hora sin
+ * viento, temperatura o humedad no se descarta: conserva su lugar, marcada sin datos,
+ * para que dos horas verdes separadas por un hueco no parezcan una ventana continua.
  */
 export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date): HoraClima[] {
   const h = respuesta.hourly;
@@ -51,18 +66,34 @@ export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date):
     const direccion = h.wind_direction_10m[i];
     const temperatura = h.temperature_2m[i];
     const humedad = h.relative_humidity_2m[i];
-    if (viento == null || direccion == null || temperatura == null || humedad == null) continue;
+    const esDeDia = h.is_day[i] === 1;
+
+    if (viento == null || direccion == null || temperatura == null || humedad == null) {
+      horas.push({
+        hora: h.time[i],
+        sinDatos: true,
+        viento: 0,
+        direccion: 0,
+        rafagas: null,
+        temperatura: 0,
+        humedad: 0,
+        temperatura80: null,
+        lluvia: null,
+        esDeDia,
+      });
+      continue;
+    }
 
     horas.push({
       hora: h.time[i],
       viento,
       direccion,
-      rafagas: h.wind_gusts_10m[i] ?? viento,
+      rafagas: elMayor(h.wind_gusts_10m[i], h.wind_gusts_10m[i + 1]),
       temperatura,
       humedad,
       temperatura80: h.temperature_80m[i] ?? null,
-      lluvia: h.precipitation[i] ?? 0,
-      esDeDia: h.is_day[i] === 1,
+      lluvia: elMayor(h.precipitation[i], h.precipitation[i + 1]),
+      esDeDia,
     });
   }
   return horas;

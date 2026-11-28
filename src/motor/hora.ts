@@ -30,6 +30,10 @@ export function aperturaDeZona(viento: number): number {
 
 export function evaluarHora(clima: HoraClima, config: Configuracion): EvaluacionHora {
   const semaforo = evaluarCondiciones(clima, EQUIPOS[config.equipo].aereo);
+  if (semaforo.sinDatos) {
+    // Sin viento, temperatura ni humedad no hay nada que calcular: la hora es roja y sin zona.
+    return { clima, semaforo, rumboDeriva: 0, apertura: 0, alcance: null, diametroCritico: 0, fraccionEnAire: 0 };
+  }
   const deriva = calcularDeriva(config.altura, config.dvm, clima.viento, semaforo.deltaT);
   const sinZona = semaforo.calma || semaforo.inversion === "probable";
 

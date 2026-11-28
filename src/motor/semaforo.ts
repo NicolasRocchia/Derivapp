@@ -4,11 +4,14 @@ import type { HoraClima, Nivel } from "./tipos";
 
 /*
  * Semáforo de condiciones: cada variable da un nivel y la hora toma el peor.
- * Los umbrales son los de AgroConnect (Carrancio y Massaro, INTA EEA Oliveros).
+ * Los umbrales son los de AgroConnect (Carrancio y Massaro, INTA EEA Oliveros), salvo
+ * el techo rojo de ráfagas para el autopropulsado, que es una regla propia.
  * El borde pertenece siempre al nivel más favorable: 15 km/h es verde, 20 es amarillo.
+ *
+ * Un dato que falta nunca da verde: lo que no se sabe es, como mínimo, amarillo.
  */
 
-export type Variable = "viento" | "rafagas" | "deltaT" | "lluvia" | "inversion";
+export type Variable = "viento" | "rafagas" | "deltaT" | "lluvia" | "inversion" | "datos";
 
 export interface Motivo {
   variable: Variable;
@@ -16,7 +19,7 @@ export interface Motivo {
   texto: string;
 }
 
-export type Inversion = "ninguna" | "posible" | "probable";
+export type Inversion = "ninguna" | "posible" | "probable" | "sin-dato";
 
 export interface Semaforo {
   nivel: Nivel;
@@ -24,6 +27,8 @@ export interface Semaforo {
   inversion: Inversion;
   /** Viento por debajo de la calma: la deriva no tiene dirección. */
   calma: boolean;
+  /** El pronóstico no trae lo mínimo para evaluar la hora. */
+  sinDatos: boolean;
   /** Un motivo por variable evaluada, también las que dan verde. */
   motivos: Motivo[];
 }
@@ -82,7 +87,8 @@ export function nivelDeltaT(deltaT: number, viento: number): Nivel {
   return "no";
 }
 
-export function nivelLluvia(lluvia: number): Nivel {
+export function nivelLluvia(lluvia: number | null): Nivel {
+  if (lluvia === null) return "precaucion";
   if (!(lluvia > 0)) return "ok";
   return lluvia <= LLUVIA_PRECAUCION ? "precaucion" : "no";
 }
@@ -90,6 +96,7 @@ export function nivelLluvia(lluvia: number): Nivel {
 /**
  * Inversión térmica, según el gradiente entre 80 m y 2 m. Con aire más caliente
  * arriba que abajo y poco viento, la deriva no se mezcla y viaja lejos.
+ * Sin la temperatura a 80 m no se puede descartar: queda como dato faltante.
  */
 export function inversionTermica(
   temperatura: number,
@@ -97,13 +104,27 @@ export function inversionTermica(
   esDeDia: boolean,
   viento: number,
 ): Inversion {
-  if (temperatura80 === null) return "ninguna";
+  if (temperatura80 === null) return "sin-dato";
   const gradiente = temperatura80 - temperatura;
   if (!esDeDia && gradiente > 0.5 && viento < 8) return "probable";
   if (!esDeDia && gradiente > 0 && viento < 12) return "posible";
   if (esDeDia && gradiente > 0.5 && viento < 8) return "posible";
   return "ninguna";
 }
+
+const NIVEL_DE_INVERSION: Record<Inversion, Nivel> = {
+  ninguna: "ok",
+  posible: "precaucion",
+  "sin-dato": "precaucion",
+  probable: "no",
+};
+
+const TEXTO_DE_INVERSION: Record<Inversion, string> = {
+  ninguna: "Sin inversión térmica.",
+  posible: "Posible inversión térmica.",
+  "sin-dato": "Sin dato para descartar una inversión térmica.",
+  probable: "Inversión térmica probable. El aire no se mezcla y la deriva viaja lejos.",
+};
 
 function textoViento(viento: number, nivel: Nivel): string {
   // Por debajo de 10 km/h el decimal importa: 4,6 es viento bajo y 5 ya no.
@@ -123,8 +144,25 @@ function textoDeltaT(deltaT: number, viento: number, nivel: Nivel): string {
   return `${d}. La gota fina se evapora antes de llegar al cultivo.`;
 }
 
+function textoLluvia(lluvia: number | null): string {
+  if (lluvia === null) return "Sin dato de precipitación.";
+  if (!(lluvia > 0)) return "Sin precipitación.";
+  return `Precipitación de ${decimal(lluvia)} mm entre esta hora y la anterior.`;
+}
+
 /** Evalúa las condiciones de una hora. `aereo` elige los umbrales de dron y avión. */
 export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
+  if (clima.sinDatos) {
+    return {
+      nivel: "no",
+      deltaT: 0,
+      inversion: "sin-dato",
+      calma: false,
+      sinDatos: true,
+      motivos: [{ variable: "datos", nivel: "no", texto: "El pronóstico no trae datos para esta hora." }],
+    };
+  }
+
   const deltaT = calcularDeltaT(clima.temperatura, clima.humedad);
   const inversion = inversionTermica(clima.temperatura, clima.temperatura80, clima.esDeDia, clima.viento);
 
@@ -132,27 +170,18 @@ export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
   const rafagas = nivelRafagas(clima.rafagas, aereo);
   const nivelDT = nivelDeltaT(deltaT, clima.viento);
   const lluvia = nivelLluvia(clima.lluvia);
-  const nivelInversion: Nivel = inversion === "probable" ? "no" : inversion === "posible" ? "precaucion" : "ok";
+  const nivelInversion = NIVEL_DE_INVERSION[inversion];
 
   const motivos: Motivo[] = [
     { variable: "viento", nivel: viento, texto: textoViento(clima.viento, viento) },
-    { variable: "rafagas", nivel: rafagas, texto: `Ráfagas de ${entero(clima.rafagas)} km/h.` },
+    {
+      variable: "rafagas",
+      nivel: rafagas,
+      texto: clima.rafagas === null ? "Sin dato de ráfagas." : `Ráfagas de ${entero(clima.rafagas)} km/h.`,
+    },
     { variable: "deltaT", nivel: nivelDT, texto: textoDeltaT(deltaT, clima.viento, nivelDT) },
-    {
-      variable: "lluvia",
-      nivel: lluvia,
-      texto: lluvia === "ok" ? "Sin lluvia." : `Llovió ${decimal(clima.lluvia)} mm en la última hora.`,
-    },
-    {
-      variable: "inversion",
-      nivel: nivelInversion,
-      texto:
-        inversion === "probable"
-          ? "Inversión térmica probable. El aire no se mezcla y la deriva viaja lejos."
-          : inversion === "posible"
-            ? "Posible inversión térmica."
-            : "Sin inversión térmica.",
-    },
+    { variable: "lluvia", nivel: lluvia, texto: textoLluvia(clima.lluvia) },
+    { variable: "inversion", nivel: nivelInversion, texto: TEXTO_DE_INVERSION[inversion] },
   ];
 
   return {
@@ -160,6 +189,7 @@ export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
     deltaT,
     inversion,
     calma: clima.viento < VIENTO_CALMA,
+    sinDatos: false,
     motivos,
   };
 }

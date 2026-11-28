@@ -47,6 +47,15 @@ describe("ráfagas", () => {
   });
 });
 
+describe("datos que faltan", () => {
+  it("un dato que falta nunca da verde", () => {
+    expect(nivelRafagas(null, false)).toBe("precaucion");
+    expect(nivelRafagas(null, true)).toBe("precaucion");
+    expect(nivelLluvia(null)).toBe("precaucion");
+    expect(inversionTermica(20, null, false, 2)).toBe("sin-dato");
+  });
+});
+
 describe("Delta T", () => {
   it("con viento de hasta 5 km/h: verde de 2 a 8, amarillo hasta 10", () => {
     expect(nivelDeltaT(1.9, 4)).toBe("precaucion");
@@ -91,9 +100,8 @@ describe("inversión térmica", () => {
     expect(inversionTermica(20, 20.6, true, 8)).toBe("ninguna");
   });
 
-  it("sin gradiente o sin dato no hay inversión", () => {
+  it("sin gradiente no hay inversión", () => {
     expect(inversionTermica(20, 19, false, 2)).toBe("ninguna");
-    expect(inversionTermica(20, null, false, 2)).toBe("ninguna");
   });
 });
 
@@ -136,5 +144,24 @@ describe("condiciones de una hora", () => {
     const s = evaluarCondiciones({ ...base, viento: 2, rafagas: 4 }, false);
     expect(s.nivel).toBe("no");
     expect(s.calma).toBe(true);
+  });
+
+  it("una hora ideal pero sin ráfagas, lluvia o temperatura a 80 m queda amarilla, no verde", () => {
+    expect(evaluarCondiciones({ ...base, rafagas: null }, false).nivel).toBe("precaucion");
+    expect(evaluarCondiciones({ ...base, lluvia: null }, false).nivel).toBe("precaucion");
+    const sinAltura = evaluarCondiciones({ ...base, temperatura80: null }, false);
+    expect(sinAltura.nivel).toBe("precaucion");
+    expect(sinAltura.inversion).toBe("sin-dato");
+  });
+
+  it("ráfagas de 60 km/h ponen en rojo también al autopropulsado", () => {
+    expect(evaluarCondiciones({ ...base, rafagas: 60 }, false).nivel).toBe("no");
+  });
+
+  it("una hora sin datos es roja y lo dice", () => {
+    const s = evaluarCondiciones({ ...base, sinDatos: true }, false);
+    expect(s.nivel).toBe("no");
+    expect(s.sinDatos).toBe(true);
+    expect(s.motivos.map((m) => m.variable)).toEqual(["datos"]);
   });
 });

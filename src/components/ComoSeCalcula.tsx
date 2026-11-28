@@ -75,7 +75,8 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
               viento, la deriva no se mezcla y viaja lejos.
             </li>
             <li>
-              <strong>Lluvia:</strong> amarillo con hasta 0,5 mm en la última hora y rojo con más.
+              <strong>Precipitación:</strong> amarillo con hasta 0,5 mm entre esa hora y la anterior, y rojo
+              con más.
             </li>
           </ul>
           <p>

@@ -156,6 +156,14 @@ export default function CorteLateral({ hora, config, lote, puntos }: Props) {
     return tramo.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   };
 
+  if (semaforo.sinDatos) {
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-cielo px-8 text-center text-sm text-texto-suave">
+        El pronóstico no trae datos para esta hora, así que no hay corte que dibujar.
+      </div>
+    );
+  }
+
   const radio = (diametro: number) => Math.min(7, Math.max(2, 1.6 + diametro / 110));
   const caen = corte.gotas.filter((g) => g.cae);
   const seVan = corte.gotas.filter((g) => !g.cae);
