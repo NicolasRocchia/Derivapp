@@ -63,8 +63,8 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
               km/h es rojo, porque en calma la deriva queda flotando.
             </li>
             <li>
-              <strong>Ráfagas:</strong> amarillo con más de 20 km/h. Con dron o avión, amarillo con más de 15 y
-              rojo con más de 20.
+              <strong>Ráfagas:</strong> amarillo con más de 20 km/h y rojo con más de 30. Con dron o avión,
+              amarillo con más de 15 y rojo con más de 20.
             </li>
             <li>
               <strong>Delta T:</strong> verde entre 2 y 8 °C con viento de hasta 5 km/h. Con más viento la gota

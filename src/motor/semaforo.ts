@@ -35,12 +35,13 @@ interface UmbralesEquipo {
   vientoOk: number;
   vientoPrecaucion: number;
   rafagasOk: number;
-  /** Null: las ráfagas nunca llegan a rojo. */
-  rafagasPrecaucion: number | null;
+  rafagasPrecaucion: number;
 }
 
-const TERRESTRE: UmbralesEquipo = { vientoOk: 15, vientoPrecaucion: 20, rafagasOk: 20, rafagasPrecaucion: null };
-// Dron y avión: más estrictos con el viento, y las ráfagas sí pueden dar rojo.
+// En AgroConnect las ráfagas nunca ponen en rojo al equipo terrestre. Acá sí, por
+// encima de 30 km/h: una hora con ráfagas de 60 no puede quedar en amarillo.
+const TERRESTRE: UmbralesEquipo = { vientoOk: 15, vientoPrecaucion: 20, rafagasOk: 20, rafagasPrecaucion: 30 };
+// Dron y avión: más estrictos con el viento y con las ráfagas.
 const AEREO: UmbralesEquipo = { vientoOk: 12, vientoPrecaucion: 15, rafagasOk: 15, rafagasPrecaucion: 20 };
 
 const LLUVIA_PRECAUCION = 0.5;
@@ -58,10 +59,11 @@ export function nivelViento(viento: number, aereo: boolean): Nivel {
   return "no";
 }
 
-export function nivelRafagas(rafagas: number, aereo: boolean): Nivel {
+export function nivelRafagas(rafagas: number | null, aereo: boolean): Nivel {
+  if (rafagas === null) return "precaucion";
   const u = aereo ? AEREO : TERRESTRE;
   if (rafagas <= u.rafagasOk) return "ok";
-  if (u.rafagasPrecaucion === null || rafagas <= u.rafagasPrecaucion) return "precaucion";
+  if (rafagas <= u.rafagasPrecaucion) return "precaucion";
   return "no";
 }
 

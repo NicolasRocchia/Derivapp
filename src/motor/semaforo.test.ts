@@ -32,13 +32,15 @@ describe("viento", () => {
 });
 
 describe("ráfagas", () => {
-  it("en autopropulsado nunca llegan a rojo", () => {
+  it("en autopropulsado: amarillo desde 20 y rojo desde 30", () => {
     expect(nivelRafagas(20, false)).toBe("ok");
     expect(nivelRafagas(20.1, false)).toBe("precaucion");
-    expect(nivelRafagas(80, false)).toBe("precaucion");
+    expect(nivelRafagas(30, false)).toBe("precaucion");
+    expect(nivelRafagas(30.1, false)).toBe("no");
+    expect(nivelRafagas(80, false)).toBe("no");
   });
 
-  it("en dron y avión sí", () => {
+  it("en dron y avión: amarillo desde 15 y rojo desde 20", () => {
     expect(nivelRafagas(15, true)).toBe("ok");
     expect(nivelRafagas(20, true)).toBe("precaucion");
     expect(nivelRafagas(20.1, true)).toBe("no");
