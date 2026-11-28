@@ -62,5 +62,6 @@ export function textoDeConfiguracion(config: Configuracion): string {
   const gota = clase ? `gota ${clase.nombre.toLowerCase()}` : `gota de ${numero(config.dvm)} µm`;
   const inicial = configuracionInicial(config.equipo);
   const personalizado = inicial.altura !== config.altura || inicial.dvm !== config.dvm ? " (personalizado)" : "";
-  return `${EQUIPOS[config.equipo].nombre}${personalizado} · ${numero(config.altura, 1)} m · ${gota}`;
+  // El espacio entre el número y la unidad no se parte: "0,5" no puede quedar en un renglón y "m" en otro.
+  return `${EQUIPOS[config.equipo].nombre}${personalizado} · ${numero(config.altura, 1)} m · ${gota}`;
 }

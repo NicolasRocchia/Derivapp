@@ -22,7 +22,7 @@ import {
 } from "@/lib/guardado";
 import type { PronosticoGuardado } from "@/lib/guardado";
 import { useVersionNueva } from "@/lib/versionNueva";
-import { configuracionInicial } from "@/motor/equipos";
+import { configuracionInicial, dvmDeClase } from "@/motor/equipos";
 import { areaDeLote, centroDeLote } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
 import { evaluarHoraEnLote } from "@/motor/lote";
@@ -56,6 +56,14 @@ const esPronosticoONada = (dato: unknown): dato is PronosticoGuardado | null => 
 const MODO_DEMO = new URLSearchParams(window.location.search).has("demo");
 /** En la demostración no se guarda nada: lo que el aplicador tiene en el teléfono no se toca. */
 const recordar: typeof guardar = MODO_DEMO ? () => {} : guardar;
+/**
+ * La demostración arranca con gota fina: la zona de deriva se ve bien en el mapa, y pasar
+ * a una gota más gruesa muestra cuánto se achica.
+ */
+const CONFIGURACION_DE_LA_DEMO: Configuracion = {
+  ...configuracionInicial("autopropulsado"),
+  dvm: dvmDeClase("fina"),
+};
 
 export default function App() {
   const [lote, setLote] = useState<Punto[]>(() => (MODO_DEMO ? LOTE_DE_EJEMPLO : leer(CLAVES.lote, esLote, [])));
@@ -63,9 +71,7 @@ export default function App() {
     MODO_DEMO ? PUNTOS_DE_EJEMPLO : leer(CLAVES.puntos, esListaDePuntos, []),
   );
   const [config, setConfig] = useState<Configuracion>(() =>
-    MODO_DEMO
-      ? configuracionInicial("autopropulsado")
-      : leer(CLAVES.configuracion, esConfiguracion, configuracionInicial("autopropulsado")),
+    MODO_DEMO ? CONFIGURACION_DE_LA_DEMO : leer(CLAVES.configuracion, esConfiguracion, configuracionInicial("autopropulsado")),
   );
   const [borrador, setBorrador] = useState<Punto[] | null>(null);
   const [modo, setModo] = useState<Modo>("principal");
