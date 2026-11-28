@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { iconoComoTexto } from "@/components/tiposDePunto";
+import type { PuntoSensible } from "@/motor/lote";
 import type { Nivel, Punto } from "@/motor/tipos";
 
 /** Zavalla, Santa Fe: donde arranca el mapa y donde vive el ejemplo. */
@@ -30,6 +32,13 @@ interface Props {
   /** La zona del alcance máximo, cuando el equipo da un rango. */
   zonaMaxima: Punto[] | null;
   nivel: Nivel;
+  puntos: PuntoSensible[];
+  /** Ids de los puntos que la zona alcanza, separados por coma. */
+  alcanzados: string;
+  /** Ids de los puntos a los que solo llega el alcance máximo, separados por coma. */
+  enRango: string;
+  /** El próximo toque marca algo: el mapa muestra una cruz. */
+  apuntando: boolean;
   /** Cambia cuando hay que volver a encuadrar el lote. */
   encuadre: number;
   alTocar: (punto: Punto) => void;
@@ -39,9 +48,11 @@ interface Capas {
   zona: L.LayerGroup;
   lote: L.LayerGroup;
   borrador: L.LayerGroup;
+  puntos: L.LayerGroup;
 }
 
-export default function Mapa({ lote, borrador, zona, zonaMaxima, nivel, encuadre, alTocar }: Props) {
+export default function Mapa(props: Props) {
+  const { lote, borrador, zona, zonaMaxima, nivel, puntos, alcanzados, enRango, apuntando, encuadre, alTocar } = props;
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capas = useRef<Capas | null>(null);
@@ -61,14 +72,17 @@ export default function Mapa({ lote, borrador, zona, zonaMaxima, nivel, encuadre
     L.tileLayer(IMAGEN_SATELITAL, { maxZoom: 19, attribution: "Imágenes: Esri" }).addTo(m);
     L.tileLayer(NOMBRES, { maxZoom: 19 }).addTo(m);
 
-    // Un plano por capa, para que el borde del lote quede siempre arriba de la zona.
+    // Un plano por capa, para que el borde del lote quede arriba de la zona
+    // y los puntos sensibles arriba de todo.
     m.createPane("zona").style.zIndex = "410";
     m.createPane("lote").style.zIndex = "420";
     m.createPane("borrador").style.zIndex = "430";
+    m.createPane("puntos").style.zIndex = "440";
     capas.current = {
       zona: L.layerGroup().addTo(m),
       lote: L.layerGroup().addTo(m),
       borrador: L.layerGroup().addTo(m),
+      puntos: L.layerGroup().addTo(m),
     };
 
     m.on("click", (evento) => tocar.current({ lat: evento.latlng.lat, lon: evento.latlng.lng }));
@@ -166,10 +180,40 @@ export default function Mapa({ lote, borrador, zona, zonaMaxima, nivel, encuadre
     }
   }, [borrador]);
 
+  useEffect(() => {
+    const grupo = capas.current?.puntos;
+    if (!grupo) return;
+    grupo.clearLayers();
+    const rojos = alcanzados.split(",");
+    const amarillos = enRango.split(",");
+    for (const punto of puntos) {
+      const estado = rojos.includes(punto.id)
+        ? "punto-alcanzado"
+        : amarillos.includes(punto.id)
+          ? "punto-en-rango"
+          : "";
+      // El nombre lo escribe el aplicador: va como texto, nunca como HTML.
+      const nombre = document.createElement("span");
+      nombre.textContent = punto.nombre;
+      L.marker(aLatLng(punto), {
+        pane: "puntos",
+        keyboard: false,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="punto-sensible ${estado}">${iconoComoTexto(punto.tipo)}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        }),
+      })
+        .bindTooltip(nombre, { direction: "top", offset: [0, -14] })
+        .addTo(grupo);
+    }
+  }, [puntos, alcanzados, enRango]);
+
   // Leaflet le agrega sus clases al nodo del mapa. Si React le cambiara el className,
   // se las pisaría y el mapa quedaría en blanco: lo que cambia va en el envoltorio.
   return (
-    <div className={`absolute inset-0 ${borrador ? "mapa-marcando" : ""}`}>
+    <div className={`absolute inset-0 ${borrador || apuntando ? "mapa-marcando" : ""}`}>
       <div ref={contenedor} className="h-full w-full" role="application" aria-label="Mapa del lote" />
     </div>
   );

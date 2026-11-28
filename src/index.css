@@ -28,6 +28,37 @@ body,
   cursor: crosshair;
 }
 
+/* Los puntos sensibles sobre el mapa. Se ponen rojos cuando la zona los alcanza,
+   y amarillos cuando solo llega el alcance máximo. */
+.punto-sensible {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid var(--color-primario);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--color-primario-oscuro);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.punto-sensible svg {
+  width: 16px;
+  height: 16px;
+}
+
+.punto-alcanzado {
+  border-color: #fff;
+  background: var(--color-no);
+  color: #fff;
+}
+
+.punto-en-rango {
+  border-color: #fff;
+  background: var(--color-precaucion);
+  color: #fff;
+}
+
 body {
   margin: 0;
   background: var(--color-fondo);
