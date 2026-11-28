@@ -32,8 +32,8 @@ describe("equipos", () => {
     expect(alcanceMostrado(configuracionInicial("avion"), 13, 13).minimo.toFixed(1)).toBe("396.4");
   });
 
-  it("lo que se dibuja tiene un tope de 2 000 m", () => {
+  it("el alcance no tiene tope: recortarlo achicaría la zona con la que se revisan los puntos", () => {
     const config = { equipo: "avion" as const, altura: 3, dvm: dvmDeClase("muy-fina") };
-    expect(alcanceMostrado(config, 13, 13).maximo).toBe(2000);
+    expect(alcanceMostrado(config, 13, 13).maximo).toBeGreaterThan(2500);
   });
 });

@@ -72,6 +72,25 @@ describe("una hora mirada desde el lote", () => {
     expect(h.color).toBe("ok");
   });
 
+  it("un punto a 2.300 m se alcanza si el modelo da más de eso: no hay tope que lo esconda", () => {
+    // El caso que encontró el red-team: avión a 6 m con gota muy fina en una hora verde.
+    // El modelo da unos 2.600 m, y con el tope viejo de 2.000 m este punto quedaba afuera.
+    const lejos: PuntoSensible = {
+      id: "lejos",
+      tipo: "escuela",
+      nombre: "Escuela lejana",
+      ...desplazar(desplazar(esquina, 100, 90), 2300, 180),
+    };
+    const verde = { ...manana, viento: 10, temperatura: 19, humedad: 68, temperatura80: 18 };
+    const evaluacion = evaluarHora(verde, { equipo: "avion", altura: 6, dvm: 85 });
+
+    expect(evaluacion.semaforo.nivel).toBe("ok");
+    expect(evaluacion.alcance?.minimo).toBeGreaterThan(2300);
+    const h = evaluarHoraEnLote(evaluacion, lote, [lejos]);
+    expect(h.alcanzados).toEqual([lejos]);
+    expect(h.color).toBe("no");
+  });
+
   it("el clima manda cuando es peor que el lote", () => {
     const tarde = evaluarHora(
       { ...manana, viento: 13, rafagas: 29, temperatura: 32, humedad: 26 },

@@ -79,17 +79,19 @@ export function configuracionInicial(equipo: Equipo): Configuracion {
 const ALTURA_EFECTIVA_DRON = 0.5;
 /** El motor se queda corto con el avión. Factor tomado de AgroConnect, sin fuente verificada. */
 const FACTOR_AVION = 5;
-/** Tope de lo que se dibuja, en metros. */
-const ALCANCE_MAXIMO = 2000;
-
 /** Alcance que se muestra, en metros. Mínimo y máximo coinciden, salvo en dron. */
 export interface Alcance {
   minimo: number;
   maximo: number;
 }
 
+/**
+ * El alcance va sin tope: con este mismo valor se dibuja la zona y se revisa qué puntos
+ * sensibles alcanza. Recortarlo achicaría la zona y podría dar verde donde el propio
+ * modelo dice que la deriva llega. El máximo posible ronda los 3,8 km (avión, todo el
+ * caldo en el aire), así que tampoco hace falta para dibujar.
+ */
 export function alcanceMostrado(config: Configuracion, viento: number, deltaT: number): Alcance {
-  const tope = (metros: number) => Math.min(metros, ALCANCE_MAXIMO);
   const real = calcularDeriva(config.altura, config.dvm, viento, deltaT).alcance;
 
   if (config.equipo === "dron") {
@@ -99,11 +101,10 @@ export function alcanceMostrado(config: Configuracion, viento: number, deltaT: n
       viento,
       deltaT,
     ).alcance;
-    return { minimo: tope(conRotores), maximo: tope(real) };
+    return { minimo: conRotores, maximo: real };
   }
   if (config.equipo === "avion") {
-    const conFactor = tope(real * FACTOR_AVION);
-    return { minimo: conFactor, maximo: conFactor };
+    return { minimo: real * FACTOR_AVION, maximo: real * FACTOR_AVION };
   }
-  return { minimo: tope(real), maximo: tope(real) };
+  return { minimo: real, maximo: real };
 }
