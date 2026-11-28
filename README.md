@@ -2,11 +2,25 @@
 
 Cuándo aplicar y hacia dónde va la deriva: una pantalla para aplicadores de fitosanitarios, pensada para el teléfono.
 
+**Está publicada en [derivapp.pages.dev](https://derivapp.pages.dev).** Desde Chrome en Android se puede instalar con "Agregar a la pantalla principal".
+
 Es un prototipo construido en la Aleph Hackathon Rosario, el 28 de noviembre de 2026. Está pensado como una funcionalidad para integrar a AgroConnect, y acá vive como app independiente.
+
+## Qué hace
+
+- **Marcás tu lote** tocando las esquinas sobre la imagen satelital.
+- **Trae el pronóstico** de las próximas 72 horas y pinta cada hora de verde, amarillo o rojo, según viento, ráfagas, Delta T, inversión térmica y lluvia.
+- **Dibuja hacia dónde va la deriva** a cada hora y hasta dónde llegaría, sobre el mapa.
+- **Mira lo que rodea al lote:** si la zona alcanza una escuela, una casa o un curso de agua que marcaste, esa hora pasa a rojo aunque el clima sea ideal.
+- **Propone la mejor ventana** para aplicar.
+- **Te deja probar otra forma de aplicar:** equipo, altura y tamaño de gota cambian la zona al instante.
+- **Muestra el corte lateral:** qué gotas caen y cuáles se van con el viento.
+
+Es un modelo orientativo. Sirve para comparar horas y formas de aplicar, no para predecir metros exactos, y no reemplaza la receta, la etiqueta ni las distancias que fija cada ordenanza.
 
 ## Stack
 
-React, TypeScript, Vite, Tailwind y Vitest. Sin backend.
+React, TypeScript, Vite, Tailwind, Leaflet y Vitest. Sin backend: el pronóstico se pide a Open-Meteo desde el navegador y lo que marca el aplicador queda guardado en su teléfono.
 
 ## Cómo correrlo
 
@@ -18,6 +32,14 @@ npm run dev     # http://localhost:5175
 npm test
 npm run build
 ```
+
+El cálculo vive en `src/motor`, separado de la pantalla y cubierto por tests que reproducen los valores de control del diseño.
+
+## Datos de terceros
+
+- Pronóstico: [Open-Meteo](https://open-meteo.com/).
+- Imágenes satelitales: Esri World Imagery, las mismas que usa AgroConnect.
+- Escuelas, centro de salud y arroyo del ejemplo de Zavalla: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 ## De dónde viene
 
