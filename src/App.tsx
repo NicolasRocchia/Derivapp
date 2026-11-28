@@ -10,7 +10,7 @@ import PanelPuntos from "@/components/PanelPuntos";
 import { tipoDePunto } from "@/components/tiposDePunto";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "@/datos/ejemplo";
 import { ServicioSaturado, claveDeLugar, frescura, horaLocal, traerPronostico } from "@/datos/pronostico";
-import { pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
+import { CLAVE_DEL_EJEMPLO, pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
 import {
   CLAVES,
   esConfiguracion,
@@ -48,11 +48,24 @@ function horaDeReloj(iso: string): string {
 
 const esPronosticoONada = (dato: unknown): dato is PronosticoGuardado | null => esPronosticoGuardado(dato);
 
+/**
+ * Con "?demo" en la dirección la app es una demostración: arranca en el ejemplo de
+ * Zavalla con los datos de ejemplo, sin pedirle nada a Open-Meteo, para mostrarla sin
+ * depender de la red. Los datos siguen rotulados como ejemplo.
+ */
+const MODO_DEMO = new URLSearchParams(window.location.search).has("demo");
+/** En la demostración no se guarda nada: lo que el aplicador tiene en el teléfono no se toca. */
+const recordar: typeof guardar = MODO_DEMO ? () => {} : guardar;
+
 export default function App() {
-  const [lote, setLote] = useState<Punto[]>(() => leer(CLAVES.lote, esLote, []));
-  const [puntos, setPuntos] = useState<PuntoSensible[]>(() => leer(CLAVES.puntos, esListaDePuntos, []));
+  const [lote, setLote] = useState<Punto[]>(() => (MODO_DEMO ? LOTE_DE_EJEMPLO : leer(CLAVES.lote, esLote, [])));
+  const [puntos, setPuntos] = useState<PuntoSensible[]>(() =>
+    MODO_DEMO ? PUNTOS_DE_EJEMPLO : leer(CLAVES.puntos, esListaDePuntos, []),
+  );
   const [config, setConfig] = useState<Configuracion>(() =>
-    leer(CLAVES.configuracion, esConfiguracion, configuracionInicial("autopropulsado")),
+    MODO_DEMO
+      ? configuracionInicial("autopropulsado")
+      : leer(CLAVES.configuracion, esConfiguracion, configuracionInicial("autopropulsado")),
   );
   const [borrador, setBorrador] = useState<Punto[] | null>(null);
   const [modo, setModo] = useState<Modo>("principal");
@@ -89,9 +102,9 @@ export default function App() {
   }, []);
   const horaDelReloj = Math.floor(ahora / 3_600_000);
 
-  useEffect(() => guardar(CLAVES.lote, lote), [lote]);
-  useEffect(() => guardar(CLAVES.puntos, puntos), [puntos]);
-  useEffect(() => guardar(CLAVES.configuracion, config), [config]);
+  useEffect(() => recordar(CLAVES.lote, lote), [lote]);
+  useEffect(() => recordar(CLAVES.puntos, puntos), [puntos]);
+  useEffect(() => recordar(CLAVES.configuracion, config), [config]);
 
   // El pronóstico se pide al cambiar el lote, al pedirlo el aplicador y con cada hora
   // nueva. Lo guardado se muestra enseguida y lo nuevo lo reemplaza cuando llega.
@@ -99,6 +112,8 @@ export default function App() {
     if (lote.length < 3) return;
     let vigente = true;
     const clave = claveDeLugar(centroDeLote(lote));
+    // En la demostración el ejemplo no sale a la red: usa los datos de ejemplo.
+    if (MODO_DEMO && clave === CLAVE_DEL_EJEMPLO) return;
     const guardado = leer(CLAVES.pronostico, esPronosticoONada, null);
     const respaldo = guardado?.clave === clave ? guardado : null;
 
@@ -111,7 +126,7 @@ export default function App() {
       .then((nuevo) => {
         if (!vigente) return;
         const completo: PronosticoGuardado = { clave, ...nuevo };
-        guardar(CLAVES.pronostico, completo);
+        recordar(CLAVES.pronostico, completo);
         setPronostico(completo);
         setFalla(null);
       })
@@ -139,9 +154,10 @@ export default function App() {
 
   // Un pronóstico envejece: pasadas 3 horas no puede dar verde, y pasadas 12 no se usa.
   const edad = pronostico ? frescura(pronostico.traido, new Date(ahora)) : "vencido";
-  // Si el pedido falló y no hay nada real para mostrar, el lote de ejemplo se ve con
-  // datos de ejemplo. Se arman con cada hora nueva, para que empiecen en la hora en curso.
-  const deEjemplo = usaDatosDeEjemplo(claveDelLote, edad !== "vencido", fallaDelLote !== null);
+  // Si el pedido falló y no hay nada real para mostrar, o si es una demostración, el lote
+  // de ejemplo se ve con datos de ejemplo. Se arman con cada hora nueva, para que
+  // empiecen en la hora en curso.
+  const deEjemplo = usaDatosDeEjemplo(claveDelLote, edad !== "vencido", fallaDelLote !== null, MODO_DEMO);
   const ejemplo = useMemo(
     () => (deEjemplo ? pronosticoDeEjemplo(new Date(horaDelReloj * 3_600_000)) : null),
     [deEjemplo, horaDelReloj],

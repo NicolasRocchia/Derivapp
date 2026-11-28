@@ -91,7 +91,7 @@ function NotaDelPronostico({ horaDelPronostico, falla, deEjemplo, pronosticoViej
   if (deEjemplo) {
     return (
       <p className="text-xs font-semibold text-precaucion">
-        Datos de ejemplo, no el pronóstico de hoy. {SIN_PRONOSTICO[falla ?? "conexion"]}
+        Datos de ejemplo, no el pronóstico de hoy. {falla ? SIN_PRONOSTICO[falla] : "Modo de demostración."}
       </p>
     );
   }

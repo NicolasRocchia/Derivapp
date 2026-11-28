@@ -75,4 +75,10 @@ describe("cuándo se usan los datos de ejemplo", () => {
     expect(usaDatosDeEjemplo("-33.020,-60.877", false, true)).toBe(false);
     expect(usaDatosDeEjemplo("", false, true)).toBe(false);
   });
+
+  it("en una demostración el lote de ejemplo los usa siempre, y un lote propio nunca", () => {
+    expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, false, false, true)).toBe(true);
+    expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, true, false, true)).toBe(true);
+    expect(usaDatosDeEjemplo("-33.020,-60.877", false, true, true)).toBe(false);
+  });
 });

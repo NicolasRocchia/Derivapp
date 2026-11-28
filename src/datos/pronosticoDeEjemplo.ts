@@ -17,11 +17,18 @@ import { centroDeLote } from "@/motor/geometria";
 export const CLAVE_DEL_EJEMPLO = claveDeLugar(centroDeLote(LOTE_DE_EJEMPLO));
 
 /**
- * Cuándo se muestran datos de ejemplo en lugar de un pronóstico: solo en el lote de
- * ejemplo, solo si el pedido falló y solo si no hay un pronóstico real para mostrar.
+ * Cuándo se muestran datos de ejemplo en lugar de un pronóstico. Siempre es solo en el
+ * lote de ejemplo, y en dos casos: si el pedido falló y no hay un pronóstico real para
+ * mostrar, o si la app se abrió como demostración.
  */
-export function usaDatosDeEjemplo(claveDelLote: string, hayPronosticoReal: boolean, falloElPedido: boolean): boolean {
-  return falloElPedido && !hayPronosticoReal && claveDelLote === CLAVE_DEL_EJEMPLO;
+export function usaDatosDeEjemplo(
+  claveDelLote: string,
+  hayPronosticoReal: boolean,
+  falloElPedido: boolean,
+  esDemostracion = false,
+): boolean {
+  if (claveDelLote !== CLAVE_DEL_EJEMPLO) return false;
+  return esDemostracion || (falloElPedido && !hayPronosticoReal);
 }
 
 /**
