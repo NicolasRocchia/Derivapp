@@ -40,7 +40,9 @@ export default function ComoSeCalcula({ alCerrar }: Props) {
         <button
           type="button"
           onClick={alCerrar}
-          className="min-h-10 rounded-lg bg-primario px-5 text-sm font-semibold text-white active:bg-primario-oscuro"
+          // El foco entra al abrir, así el teclado y el lector de pantalla quedan adentro.
+          autoFocus
+          className="min-h-11 rounded-lg bg-primario px-5 text-sm font-semibold text-white active:bg-primario-oscuro"
         >
           Cerrar
         </button>

@@ -222,18 +222,18 @@ export default function Panel(props: Props) {
               <span className="shrink-0 font-semibold text-primario">Cambiar</span>
             </button>
             <div className="flex items-center justify-between text-xs font-semibold text-primario">
-              <button type="button" className="min-h-9 underline" onClick={props.alAbrirPuntos}>
+              <button type="button" className="min-h-11 underline" onClick={props.alAbrirPuntos}>
                 Puntos sensibles ({props.cantidadDePuntos})
               </button>
               <button
                 type="button"
-                className="min-h-9 underline disabled:text-texto-suave disabled:no-underline"
+                className="min-h-11 underline disabled:text-texto-suave disabled:no-underline"
                 onClick={props.alActualizar}
                 disabled={props.actualizando}
               >
                 {props.actualizando ? "Actualizando…" : "Actualizar"}
               </button>
-              <button type="button" className="min-h-9 underline" onClick={props.alMarcar}>
+              <button type="button" className="min-h-11 underline" onClick={props.alMarcar}>
                 Cambiar lote
               </button>
             </div>

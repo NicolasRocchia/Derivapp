@@ -209,7 +209,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setVerAyuda(true)}
-          className="ml-auto min-h-9 rounded-lg border border-white/40 px-3 text-xs font-semibold active:bg-white/15"
+          className="ml-auto min-h-11 rounded-lg border border-white/40 px-3 text-xs font-semibold active:bg-white/15"
         >
           Cómo se calcula
         </button>
@@ -245,7 +245,7 @@ export default function App() {
                 type="button"
                 aria-pressed={vista === opcion}
                 onClick={() => setVista(opcion)}
-                className={`min-h-9 px-3 ${vista === opcion ? "bg-primario text-white" : "text-primario"}`}
+                className={`min-h-11 px-3 ${vista === opcion ? "bg-primario text-white" : "text-primario"}`}
               >
                 {opcion === "mapa" ? "Mapa" : "De costado"}
               </button>

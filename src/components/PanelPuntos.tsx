@@ -89,7 +89,7 @@ export default function PanelPuntos(props: Props) {
             <button
               type="button"
               onClick={() => props.alQuitar(punto.id)}
-              className="min-h-9 px-2 text-xs font-semibold text-no underline"
+              className="min-h-11 px-2 text-xs font-semibold text-no underline"
             >
               Quitar
             </button>
