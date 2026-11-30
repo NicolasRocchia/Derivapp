@@ -23,6 +23,9 @@ export default defineConfig({
         // La 404 es para Cloudflare, no para guardar en el teléfono.
         globIgnores: ["404.html"],
         navigateFallback: "/index.html",
+        // La política de privacidad de la app es una página aparte: sin esto, quien tiene
+        // la web instalada vería la app en lugar de la política.
+        navigateFallbackDenylist: [/^\/privacidad/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         runtimeCaching: [
