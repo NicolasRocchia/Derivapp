@@ -1,26 +1,20 @@
+import { FONDO } from "@/components/textos";
 import { etiquetaDeHora, partesDeHora } from "@/lib/formato";
-import type { HoraEnLote } from "@/motor/lote";
-import type { Nivel } from "@/motor/tipos";
+import type { HoraEvaluada } from "@/motor/hora";
 import type { Ventana } from "@/motor/ventana";
 
-const FONDO_DE_NIVEL: Record<Nivel, string> = {
-  ok: "bg-ok",
-  precaucion: "bg-precaucion",
-  no: "bg-no",
-};
-
 interface Props {
-  horas: HoraEnLote[];
+  horas: HoraEvaluada[];
   indice: number;
   ventana: Ventana | null;
   alCambiar: (indice: number) => void;
 }
 
 /** Cuántas horas seguidas tiene cada día, para repartir las etiquetas. */
-function dias(horas: HoraEnLote[]): { clave: string; nombre: string; cantidad: number }[] {
+function dias(horas: HoraEvaluada[]): { clave: string; nombre: string; cantidad: number }[] {
   const grupos: { clave: string; nombre: string; cantidad: number }[] = [];
   for (const h of horas) {
-    const { fecha, dia, diaDelMes } = partesDeHora(h.evaluacion.clima.hora);
+    const { fecha, dia, diaDelMes } = partesDeHora(h.clima.hora);
     const ultimo = grupos[grupos.length - 1];
     if (ultimo?.clave === fecha) ultimo.cantidad++;
     else grupos.push({ clave: fecha, nombre: `${dia} ${diaDelMes}`, cantidad: 1 });
@@ -54,7 +48,7 @@ export default function Tira({ horas, indice, ventana, alCambiar }: Props) {
       <div className="relative h-10">
         <div className="absolute inset-x-0 top-1.5 bottom-1.5 flex overflow-hidden rounded-md">
           {horas.map((h) => (
-            <div key={h.evaluacion.clima.hora} className={`flex-1 ${FONDO_DE_NIVEL[h.color]}`} />
+            <div key={h.clima.hora} className={`flex-1 ${FONDO[h.color]}`} />
           ))}
         </div>
 
@@ -78,7 +72,7 @@ export default function Tira({ horas, indice, ventana, alCambiar }: Props) {
           value={indice}
           onChange={(evento) => alCambiar(Number(evento.target.value))}
           aria-label="Hora del pronóstico"
-          aria-valuetext={horas[indice] ? etiquetaDeHora(horas[indice].evaluacion.clima.hora) : undefined}
+          aria-valuetext={horas[indice] ? etiquetaDeHora(horas[indice].clima.hora) : undefined}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
       </div>

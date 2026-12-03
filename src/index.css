@@ -57,12 +57,6 @@ body,
   color: #fff;
 }
 
-.punto-en-rango {
-  border-color: #fff;
-  background: var(--color-precaucion);
-  color: #fff;
-}
-
 body {
   margin: 0;
   background: var(--color-fondo);

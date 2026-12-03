@@ -111,17 +111,19 @@ describe("condiciones de una hora", () => {
     viento: 6,
     direccion: 0,
     rafagas: 15,
+    rafagasParcial: false,
     temperatura: 24,
     humedad: 58,
     temperatura80: 22.8,
     lluvia: 0,
+    lluviaParcial: false,
     esDeDia: true,
   };
 
   it("una mañana fresca con viento suave es verde", () => {
     const s = evaluarCondiciones(base, false);
     expect(s.nivel).toBe("ok");
-    expect(s.deltaT.toFixed(2)).toBe("5.68");
+    expect(s.deltaT?.toFixed(2)).toBe("5.68");
     expect(s.inversion).toBe("ninguna");
     expect(s.calma).toBe(false);
     expect(s.motivos.map((m) => m.variable)).toEqual(["viento", "rafagas", "deltaT", "lluvia", "inversion"]);
@@ -158,10 +160,33 @@ describe("condiciones de una hora", () => {
     expect(evaluarCondiciones({ ...base, rafagas: 60 }, false).nivel).toBe("no");
   });
 
-  it("una hora sin datos es roja y lo dice", () => {
-    const s = evaluarCondiciones({ ...base, sinDatos: true }, false);
-    expect(s.nivel).toBe("no");
+  it("sin viento, temperatura o humedad la hora queda sin datos, en gris", () => {
+    const s = evaluarCondiciones({ ...base, humedad: null }, false);
+    expect(s.nivel).toBe("sin-datos");
     expect(s.sinDatos).toBe(true);
-    expect(s.motivos.map((m) => m.variable)).toEqual(["datos"]);
+    expect(s.deltaT).toBeNull();
+    expect(s.motivos[0]).toMatchObject({ variable: "datos", nivel: "sin-datos" });
+  });
+
+  it("un rojo conocido gana aunque falten datos", () => {
+    expect(evaluarCondiciones({ ...base, humedad: null, lluvia: 3 }, false).nivel).toBe("no");
+  });
+
+  it("sin dirección del viento la hora queda al menos amarilla y lo avisa", () => {
+    const s = evaluarCondiciones({ ...base, direccion: null }, false);
+    expect(s.nivel).toBe("precaucion");
+    expect(s.motivos.find((m) => m.variable === "direccion")?.nivel).toBe("precaucion");
+  });
+
+  it("en calma, la falta de dirección no suma aviso: ya no hay zona", () => {
+    const s = evaluarCondiciones({ ...base, viento: 2, rafagas: 4, direccion: null }, false);
+    expect(s.motivos.some((m) => m.variable === "direccion")).toBe(false);
+  });
+
+  it("ráfagas o lluvia que faltan en la hora siguiente dejan la hora al menos amarilla", () => {
+    const rafagas = evaluarCondiciones({ ...base, rafagasParcial: true }, false);
+    expect(rafagas.nivel).toBe("precaucion");
+    expect(rafagas.motivos.find((m) => m.variable === "rafagas")?.texto).toContain("Falta el dato de la hora en curso.");
+    expect(evaluarCondiciones({ ...base, lluviaParcial: true }, false).nivel).toBe("precaucion");
   });
 });

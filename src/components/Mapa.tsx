@@ -16,7 +16,12 @@ const NOMBRES =
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 
 // Leaflet pinta con atributos de SVG, que no resuelven variables de CSS: van literales.
-const COLOR_DE_NIVEL: Record<Nivel, string> = { ok: "#16a34a", precaucion: "#d97706", no: "#dc2626" };
+const COLOR_DE_NIVEL: Record<Nivel, string> = {
+  ok: "#16a34a",
+  precaucion: "#d97706",
+  "sin-datos": "#64748b",
+  no: "#dc2626",
+};
 const BLANCO = "#ffffff";
 const VERDE_OSCURO = "#1f3320";
 
@@ -27,16 +32,12 @@ interface Props {
   lote: Punto[];
   /** Los vértices mientras se está marcando. Null si no se está marcando. */
   borrador: Punto[] | null;
-  /** La zona de deriva de la hora elegida. */
-  zona: Punto[] | null;
-  /** La zona del alcance máximo, cuando el equipo da un rango. */
-  zonaMaxima: Punto[] | null;
+  /** Las piezas de la zona de deriva de la hora elegida. */
+  zona: Punto[][] | null;
   nivel: Nivel;
   puntos: PuntoSensible[];
   /** Ids de los puntos que la zona alcanza, separados por coma. */
   alcanzados: string;
-  /** Ids de los puntos a los que solo llega el alcance máximo, separados por coma. */
-  enRango: string;
   /** El próximo toque marca algo: el mapa muestra una cruz. */
   apuntando: boolean;
   /** Cambia cuando hay que volver a encuadrar el lote. */
@@ -57,7 +58,7 @@ interface Capas {
 }
 
 export default function Mapa(props: Props) {
-  const { lote, borrador, zona, zonaMaxima, nivel, puntos, alcanzados, enRango, apuntando, encuadre, alTocar } = props;
+  const { lote, borrador, zona, nivel, puntos, alcanzados, apuntando, encuadre, alTocar } = props;
   const clasesDelEnvoltorio = [
     "absolute inset-0",
     borrador || apuntando ? "mapa-marcando" : "",
@@ -117,29 +118,16 @@ export default function Mapa(props: Props) {
     const grupo = capas.current?.zona;
     if (!grupo) return;
     grupo.clearLayers();
+    const piezas = (zona ?? []).filter((pieza) => pieza.length >= 3);
+    if (piezas.length === 0) return;
     const color = COLOR_DE_NIVEL[nivel];
-    if (zonaMaxima && zonaMaxima.length >= 3) {
-      L.polygon(zonaMaxima.map(aLatLng), {
-        pane: "zona",
-        interactive: false,
-        color,
-        weight: 1.5,
-        dashArray: "6 6",
-        fillColor: color,
-        fillOpacity: 0.15,
-      }).addTo(grupo);
-    }
-    if (zona && zona.length >= 3) {
-      L.polygon(zona.map(aLatLng), {
-        pane: "zona",
-        interactive: false,
-        color,
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.4,
-      }).addTo(grupo);
-    }
-  }, [zona, zonaMaxima, nivel]);
+    // Las piezas se superponen: van en un solo trazado con relleno nonzero para que la parte
+    // común no se vea más oscura, y sin borde, que marcaría las uniones entre piezas.
+    L.polygon(
+      piezas.map((pieza) => [pieza.map(aLatLng)]),
+      { pane: "zona", interactive: false, stroke: false, fillColor: color, fillOpacity: 0.4, fillRule: "nonzero" },
+    ).addTo(grupo);
+  }, [zona, nivel]);
 
   useEffect(() => {
     const grupo = capas.current?.lote;
@@ -164,7 +152,7 @@ export default function Mapa(props: Props) {
     const m = mapa.current;
     if (!m || lote.length < 3) return;
     m.invalidateSize();
-    const aLaVista = [...lote, ...(zonaMaxima ?? zona ?? [])];
+    const aLaVista = [...lote, ...(zona ?? []).flat()];
     m.fitBounds(L.latLngBounds(aLaVista.map(aLatLng)).pad(0.35));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lote, encuadre]);
@@ -202,13 +190,8 @@ export default function Mapa(props: Props) {
     if (!grupo) return;
     grupo.clearLayers();
     const rojos = alcanzados.split(",");
-    const amarillos = enRango.split(",");
     for (const punto of puntos) {
-      const estado = rojos.includes(punto.id)
-        ? "punto-alcanzado"
-        : amarillos.includes(punto.id)
-          ? "punto-en-rango"
-          : "";
+      const estado = rojos.includes(punto.id) ? "punto-alcanzado" : "";
       // El nombre lo escribe el aplicador: va como texto, nunca como HTML.
       const nombre = document.createElement("span");
       nombre.textContent = punto.nombre;
@@ -225,7 +208,7 @@ export default function Mapa(props: Props) {
         .bindTooltip(nombre, { direction: "top", offset: [0, -14] })
         .addTo(grupo);
     }
-  }, [puntos, alcanzados, enRango]);
+  }, [puntos, alcanzados]);
 
   // Al pedir la ubicación, el mapa va hasta ahí y la marca con un punto azul.
   useEffect(() => {

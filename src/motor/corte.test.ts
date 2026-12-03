@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { corteLateral, simularGota, velocidadDeCaida, vientoEnAltura } from "./corte";
-import { configuracionInicial } from "./equipos";
+import { calcularAlcance, fraccionPerdida } from "./alcance";
+import { alternativas, normalInversa, nube, simularGota, velocidadDeCaida, vientoEnAltura } from "./corte";
 
 describe("corte lateral: valores de control de la hoja", () => {
   it.each([
@@ -65,17 +65,64 @@ describe("corte lateral: recorrido de una gota", () => {
   });
 });
 
-describe("corte lateral: las gotas que se dibujan", () => {
-  it("son cinco, de mayor a menor, y las dos más chicas no caen", () => {
-    const corte = corteLateral(configuracionInicial("autopropulsado"), 6, 5.7);
-    expect(corte.critico.toFixed(1)).toBe("73.7");
-    expect(corte.gotas.map((g) => Math.round(g.diametro))).toEqual([580, 290, 131, 66, 44]);
-    expect(corte.gotas.map((g) => g.cae)).toEqual([true, true, true, false, false]);
+describe("corte lateral: la nube de gotas", () => {
+  it.each([
+    [0.5, 0],
+    [0.025, -1.959964],
+    [0.975, 1.959964],
+    [0.001, -3.090232],
+  ])("la inversa de la normal en %d da %d", (parte, esperado) => {
+    expect(normalInversa(parte)).toBeCloseTo(esperado, 5);
   });
 
-  it("con gota fina la gota de referencia ya queda bajo el diámetro crítico", () => {
-    const corte = corteLateral({ equipo: "autopropulsado", altura: 1, dvm: 170 }, 13, 13);
-    // 0,45 × 170 = 76,5 µm, menos que los 107,9 µm del diámetro crítico de esa tarde.
-    expect(corte.gotas.filter((g) => !g.cae)).toHaveLength(3);
+  it.each([
+    [0.064, 3],
+    [0.005, 0],
+    [0.3, 15],
+  ])("con %d del caldo perdido se van %d de las 50 gotas", (perdida, seVan) => {
+    const gotas = nube(0.5, 24, 4.6, perdida);
+    expect(gotas).toHaveLength(50);
+    expect(gotas.filter((g) => !g.cae)).toHaveLength(seVan);
+  });
+
+  it("va de la gota más grande a la más chica, y las que se van son las últimas", () => {
+    const gotas = nube(0.5, 24, 4.6, 0.064);
+    expect(gotas[0].diametro).toBeGreaterThan(gotas[10].diametro);
+    expect(gotas.slice(0, 47).every((g) => g.cae)).toBe(true);
+    expect(gotas.slice(47).every((g) => g.recorrido.length === 0)).toBe(true);
+  });
+
+  it("las gotas que caen más lejos son las más chicas", () => {
+    const gotas = nube(1, 12, 5, 0.05);
+    expect(gotas[40].distancia!).toBeGreaterThan(gotas[5].distancia!);
+  });
+});
+
+describe("corte lateral: las alternativas", () => {
+  const clima = { viento: 12, temperatura: 26, humedad: 45 };
+  const perdida = (gota: "media" | "gruesa", altura: number) =>
+    fraccionPerdida("autopropulsado", gota, altura, clima.viento, clima.temperatura, clima.humedad);
+  const alcance = (gota: "media" | "gruesa", altura: number) =>
+    calcularAlcance("autopropulsado", gota, altura, clima.viento, clima.temperatura, clima.humedad).metros;
+
+  it("son una gota más gruesa y menos altura, y las dos pierden menos", () => {
+    const opciones = alternativas({ equipo: "autopropulsado", altura: 0.8, gota: "media" });
+    expect(opciones.map((o) => o.etiqueta)).toEqual(["Con gota gruesa", "Bajando a 0,6 m"]);
+    for (const { config } of opciones) {
+      expect(perdida(config.gota as "media" | "gruesa", config.altura)).toBeLessThan(perdida("media", 0.8));
+      expect(alcance(config.gota as "media" | "gruesa", config.altura)).toBeLessThan(alcance("media", 0.8));
+    }
+  });
+
+  it("en el mínimo de altura y con la gota más gruesa no hay alternativas", () => {
+    expect(alternativas({ equipo: "autopropulsado", altura: 0.3, gota: "extra-gruesa" })).toEqual([]);
+  });
+
+  it("el avión no ofrece bajar la altura", () => {
+    expect(alternativas({ equipo: "avion", altura: 3, gota: "media" }).map((o) => o.etiqueta)).toEqual(["Con gota gruesa"]);
+  });
+
+  it("el dron baja de a un metro", () => {
+    expect(alternativas({ equipo: "dron", altura: 3, gota: "extra-gruesa" }).map((o) => o.config.altura)).toEqual([2]);
   });
 });

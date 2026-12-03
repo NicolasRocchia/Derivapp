@@ -32,12 +32,13 @@ function bloqueMasLargo(sirve: boolean[]): { desde: number; hasta: number } | nu
 
 /**
  * La mejor ventana de aplicación: el bloque más largo de horas verdes seguidas.
- * Si no hay ninguno de dos horas o más, el mejor bloque sin horas rojas.
+ * Si no hay ninguno de dos horas o más, el mejor bloque de horas verdes y amarillas: una hora
+ * sin datos corta la ventana igual que una roja.
  * Null si tampoco hay.
  */
 export function mejorVentana(colores: Nivel[]): Ventana | null {
   const verde = bloqueMasLargo(colores.map((c) => c === "ok"));
   if (verde) return { ...verde, nivel: "ok" };
-  const sinRojo = bloqueMasLargo(colores.map((c) => c !== "no"));
+  const sinRojo = bloqueMasLargo(colores.map((c) => c === "ok" || c === "precaucion"));
   return sinRojo ? { ...sinRojo, nivel: "precaucion" } : null;
 }

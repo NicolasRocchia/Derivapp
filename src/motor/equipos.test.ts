@@ -1,39 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { alcanceMostrado, configuracionInicial, dvmDeClase } from "./equipos";
+import { EQUIPOS, configuracionInicial, gotaMasGruesa } from "./equipos";
 
 describe("equipos", () => {
-  it("cada equipo arranca con su altura y su gota", () => {
-    expect(configuracionInicial("autopropulsado")).toEqual({ equipo: "autopropulsado", altura: 0.5, dvm: 290 });
-    expect(configuracionInicial("dron")).toEqual({ equipo: "dron", altura: 2.5, dvm: 170 });
-    expect(configuracionInicial("avion")).toEqual({ equipo: "avion", altura: 3, dvm: 290 });
+  it("cada equipo arranca con la altura y la gota de su perfil en AgroConnect", () => {
+    expect(configuracionInicial("autopropulsado")).toEqual({ equipo: "autopropulsado", altura: 0.5, gota: "media" });
+    expect(configuracionInicial("dron")).toEqual({ equipo: "dron", altura: 3, gota: "fina" });
+    expect(configuracionInicial("avion")).toEqual({ equipo: "avion", altura: 3, gota: "fina" });
+    expect(configuracionInicial("mochila")).toEqual({ equipo: "mochila", altura: 0.3, gota: "gruesa" });
   });
 
-  it("el autopropulsado muestra un solo alcance", () => {
-    const a = alcanceMostrado(configuracionInicial("autopropulsado"), 6, 5.7);
-    expect(a.minimo.toFixed(1)).toBe("10.3");
-    expect(a.maximo).toBe(a.minimo);
+  it("el control de altura usa el rango del modelo; el avión, uno solo para el dibujo", () => {
+    expect([EQUIPOS.autopropulsado.alturaMinima, EQUIPOS.autopropulsado.alturaMaxima]).toEqual([0.3, 3]);
+    expect([EQUIPOS.dron.alturaMinima, EQUIPOS.dron.alturaMaxima]).toEqual([1, 6]);
+    expect([EQUIPOS.mochila.alturaMinima, EQUIPOS.mochila.alturaMaxima]).toEqual([0.2, 1.5]);
+    expect([EQUIPOS.avion.alturaMinima, EQUIPOS.avion.alturaMaxima]).toEqual([2, 6]);
   });
 
-  it("el dron muestra un rango: con la gota saliendo a 0,5 m y a su altura real", () => {
-    const manana = alcanceMostrado(configuracionInicial("dron"), 6, 5.7);
-    expect(manana.minimo.toFixed(1)).toBe("67.2");
-    expect(manana.maximo.toFixed(1)).toBe("152.6");
-
-    const tarde = alcanceMostrado(configuracionInicial("dron"), 13, 13);
-    expect(tarde.minimo.toFixed(1)).toBe("134.8");
-    expect(tarde.maximo.toFixed(1)).toBe("246.3");
+  it("la altura inicial de cada equipo está dentro de su rango", () => {
+    for (const perfil of Object.values(EQUIPOS)) {
+      expect(perfil.alturaInicial).toBeGreaterThanOrEqual(perfil.alturaMinima);
+      expect(perfil.alturaInicial).toBeLessThanOrEqual(perfil.alturaMaxima);
+    }
   });
 
-  it("el avión multiplica el alcance por 5", () => {
-    const manana = alcanceMostrado(configuracionInicial("avion"), 6, 5.7);
-    // 5 por el alcance sin redondear: 5 × 38,6663 y 5 × 79,2872.
-    expect(manana.minimo.toFixed(1)).toBe("193.3");
-    expect(manana.maximo).toBe(manana.minimo);
-    expect(alcanceMostrado(configuracionInicial("avion"), 13, 13).minimo.toFixed(1)).toBe("396.4");
+  it("dron y avión son aéreos: usan los umbrales más estrictos", () => {
+    expect(Object.values(EQUIPOS).filter((p) => p.aereo).map((p) => p.id)).toEqual(["dron", "avion"]);
   });
 
-  it("el alcance no tiene tope: recortarlo achicaría la zona con la que se revisan los puntos", () => {
-    const config = { equipo: "avion" as const, altura: 3, dvm: dvmDeClase("muy-fina") };
-    expect(alcanceMostrado(config, 13, 13).maximo).toBeGreaterThan(2500);
+  it("la gota más gruesa que la extra gruesa no existe", () => {
+    expect(gotaMasGruesa("fina")).toBe("media");
+    expect(gotaMasGruesa("muy-gruesa")).toBe("extra-gruesa");
+    expect(gotaMasGruesa("extra-gruesa")).toBeNull();
   });
 });

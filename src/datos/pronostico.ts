@@ -37,10 +37,16 @@ export function horaLocal(ahora: Date, desfaseSegundos: number): string {
   return `${new Date(ahora.getTime() + desfaseSegundos * 1000).toISOString().slice(0, 13)}:00`;
 }
 
+const dato = (serie: Serie | undefined, i: number): number | null => {
+  const valor = serie?.[i];
+  return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+};
+
 /** El mayor de dos datos que pueden faltar. Null solo si faltan los dos. */
-function elMayor(a: number | null | undefined, b: number | null | undefined): number | null {
-  if (a == null && b == null) return null;
-  return Math.max(a ?? Number.NEGATIVE_INFINITY, b ?? Number.NEGATIVE_INFINITY);
+function elMayor(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
 }
 
 /**
@@ -50,11 +56,11 @@ function elMayor(a: number | null | undefined, b: number | null | undefined): nu
  * Open-Meteo informa el viento, la temperatura y la humedad del instante de la marca,
  * pero las ráfagas y la precipitación de la hora ANTERIOR. Lo que pasa durante la fila
  * está en la marca siguiente, así que se toma lo peor de las dos: la hora en curso y
- * la que acaba de pasar, que deja el follaje mojado.
+ * la que acaba de pasar, que deja el follaje mojado. Si la siguiente falta, el dato queda
+ * marcado como parcial.
  *
- * Un dato que falta queda como null, nunca como un valor inocente. Y una hora sin
- * viento, temperatura o humedad no se descarta: conserva su lugar, marcada sin datos,
- * para que dos horas verdes separadas por un hueco no parezcan una ventana continua.
+ * Un dato que falta queda como null, nunca como un valor inocente, y la hora conserva su
+ * lugar: dos horas verdes separadas por un hueco no pueden parecer una ventana continua.
  */
 export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date): HoraClima[] {
   const h = respuesta.hourly;
@@ -62,41 +68,35 @@ export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date):
   const horas: HoraClima[] = [];
 
   for (let i = desde; i < h.time.length && horas.length < HORAS_DE_PRONOSTICO; i++) {
-    const viento = h.wind_speed_10m[i];
-    const direccion = h.wind_direction_10m[i];
-    const temperatura = h.temperature_2m[i];
-    const humedad = h.relative_humidity_2m[i];
-    const esDeDia = h.is_day[i] === 1;
-
-    if (viento == null || direccion == null || temperatura == null || humedad == null) {
-      horas.push({
-        hora: h.time[i],
-        sinDatos: true,
-        viento: 0,
-        direccion: 0,
-        rafagas: null,
-        temperatura: 0,
-        humedad: 0,
-        temperatura80: null,
-        lluvia: null,
-        esDeDia,
-      });
-      continue;
-    }
-
+    const rafagas = dato(h.wind_gusts_10m, i);
+    const rafagasSiguiente = dato(h.wind_gusts_10m, i + 1);
+    const lluvia = dato(h.precipitation, i);
+    const lluviaSiguiente = dato(h.precipitation, i + 1);
     horas.push({
       hora: h.time[i],
-      viento,
-      direccion,
-      rafagas: elMayor(h.wind_gusts_10m[i], h.wind_gusts_10m[i + 1]),
-      temperatura,
-      humedad,
-      temperatura80: h.temperature_80m[i] ?? null,
-      lluvia: elMayor(h.precipitation[i], h.precipitation[i + 1]),
-      esDeDia,
+      viento: dato(h.wind_speed_10m, i),
+      direccion: dato(h.wind_direction_10m, i),
+      rafagas: elMayor(rafagas, rafagasSiguiente),
+      rafagasParcial: rafagas !== null && rafagasSiguiente === null,
+      temperatura: dato(h.temperature_2m, i),
+      humedad: dato(h.relative_humidity_2m, i),
+      temperatura80: dato(h.temperature_80m, i),
+      lluvia: elMayor(lluvia, lluviaSiguiente),
+      lluviaParcial: lluvia !== null && lluviaSiguiente === null,
+      esDeDia: h.is_day[i] === 1,
     });
   }
   return horas;
+}
+
+/** La hora trae lo mínimo para evaluarla: viento, temperatura y humedad. */
+export function tieneLoMinimo(hora: HoraClima): boolean {
+  return hora.viento !== null && hora.temperatura !== null && hora.humedad !== null;
+}
+
+/** Algún dato que puede poner la hora en rojo, aunque falte lo mínimo para evaluarla entera. */
+export function tieneAlgunDato(hora: HoraClima): boolean {
+  return [hora.viento, hora.rafagas, hora.temperatura, hora.humedad, hora.lluvia].some((dato) => dato !== null);
 }
 
 /** Hasta esta antigüedad, un pronóstico puede dar verde. */
@@ -165,8 +165,9 @@ export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise
     if (!respuesta.ok) throw new Error(`Open-Meteo respondió ${respuesta.status}`);
     const datos = (await respuesta.json()) as RespuestaOpenMeteo;
     const horas = convertirPronostico(datos, ahora);
-    // Una respuesta sin horas útiles es una falla: no debe pisar un respaldo bueno.
-    if (!horas.some((hora) => !hora.sinDatos)) throw new Error("Open-Meteo respondió sin horas para evaluar");
+    // Una respuesta vacía es una falla y no pisa el respaldo. Una con datos parciales sí lo pisa:
+    // ráfagas de 50 km/h sin humedad siguen siendo rojo, y el respaldo podía decir verde.
+    if (!horas.some(tieneAlgunDato)) throw new Error("Open-Meteo respondió sin datos");
     return { horas, desfaseSegundos: datos.utc_offset_seconds, traido: ahora.toISOString() };
   } finally {
     clearTimeout(reloj);

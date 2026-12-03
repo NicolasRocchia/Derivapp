@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { causasDe, redondearMetros, textoDeConfiguracion, textoDeDistancia } from "./textos";
+import {
+  RECORTE,
+  causasDe,
+  filasDe,
+  litros,
+  metrosDelLote,
+  redondearMetros,
+  textoDeAlcance,
+  textoDeConfiguracion,
+  textoDeDistancia,
+  textoDeVentana,
+  titularDe,
+} from "./textos";
 import { desplazar } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
-import { evaluarHoraEnLote } from "@/motor/lote";
 import type { PuntoSensible } from "@/motor/lote";
 import type { HoraClima } from "@/motor/tipos";
 
@@ -26,14 +37,16 @@ describe("por qué una hora tiene su color", () => {
     viento: 8,
     direccion: 0,
     rafagas: 12,
+    rafagasParcial: false,
     temperatura: 22,
     humedad: 62,
     temperatura80: 21,
     lluvia: 0,
+    lluviaParcial: false,
     esDeDia: true,
   };
   const evaluar = (clima: HoraClima, puntos: PuntoSensible[] = []) =>
-    evaluarHoraEnLote(evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, dvm: 170 }), lote, puntos);
+    evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, gota: "fina" }, lote, puntos);
 
   it("una hora verde no tiene causas", () => {
     const hora = evaluar(ideal);
@@ -61,6 +74,78 @@ describe("por qué una hora tiene su color", () => {
     const lasDosCosas = evaluar({ ...ideal, temperatura: 34, humedad: 20 }, [casa]);
     expect(causasDe(lasDosCosas)).toBe("la deriva llega a un punto sensible · Delta T");
   });
+
+  it("sin dirección del viento lo nombra, sin sumar los puntos que no se revisaron", () => {
+    expect(causasDe(evaluar({ ...ideal, direccion: null }, [casa]))).toBe("sin dirección del viento");
+  });
+
+  it("una hora sin datos lo dice", () => {
+    const hora = evaluar({ ...ideal, viento: null });
+    expect(hora.color).toBe("sin-datos");
+    expect(causasDe(hora)).toBe("sin datos del pronóstico");
+    expect(titularDe(hora, false)).toBe("El pronóstico no trae datos para esta hora.");
+  });
+
+  it("el titular nombra el punto alcanzado más cercano y a cuántos metros del lote", () => {
+    const hora = evaluar(ideal, [casa]);
+    expect(titularDe(hora, true)).toMatch(/^La deriva estimada alcanza Casa, a (29|30).m del lote\.$/);
+    expect(filasDe(hora)[0]).toMatchObject({ nivel: "no" });
+    expect(titularDe(evaluar(ideal), true)).toBe(
+      "El clima acompaña y la deriva estimada no alcanza ningún punto cargado.",
+    );
+    expect(titularDe(evaluar(ideal), false)).toBe("El clima acompaña.");
+  });
+
+  it("un punto dentro del lote se nombra como tal", () => {
+    const adentro: PuntoSensible = { ...casa, id: "galpon", nombre: "Galpón", ...desplazar(desplazar(esquina, 100, 90), 100, 180) };
+    const hora = evaluar({ ...ideal, viento: 2, rafagas: 4 }, [adentro]);
+    expect(titularDe(hora, true)).toBe("Galpón está dentro del lote.");
+    expect(filasDe(hora)[0].texto).toBe("Galpón está dentro del lote: la aplicación lo alcanza con cualquier viento.");
+  });
+
+  it("un alcance recortado se avisa en la lista", () => {
+    const tormenta = { ...ideal, viento: 30, rafagas: 30, temperatura: 36, humedad: 15 };
+    const hora = evaluarHora(tormenta, { equipo: "avion", altura: 3, gota: "fina" }, lote, []);
+    expect(filasDe(hora).map((f) => f.texto)).toContain(RECORTE);
+  });
+});
+
+describe("hasta dónde llega", () => {
+  const esquina = { lat: -33, lon: -60.9 };
+  const lote = [esquina, desplazar(esquina, 200, 90), desplazar(desplazar(esquina, 200, 90), 200, 180), desplazar(esquina, 200, 180)];
+  const clima: HoraClima = {
+    hora: "2026-11-29T08:00",
+    viento: 8,
+    direccion: 0,
+    rafagas: 12,
+    rafagasParcial: false,
+    temperatura: 22,
+    humedad: 62,
+    temperatura80: 21,
+    lluvia: 0,
+    lluviaParcial: false,
+    esDeDia: true,
+  };
+  const terrestre = { equipo: "autopropulsado" as const, altura: 0.5, gota: "media" as const };
+
+  it("dice el alcance y hacia dónde va", () => {
+    expect(textoDeAlcance(evaluarHora(clima, terrestre, lote, []))).toMatch(/^Alcance estimado: unos \d+.m hacia el S\.$/);
+  });
+
+  it("sin lote invita a marcarlo", () => {
+    expect(textoDeAlcance(evaluarHora(clima, terrestre, [], []))).toMatch(/Marcá el lote para ver la zona en el mapa\.$/);
+  });
+
+  it("en dron lo marca como aproximado", () => {
+    expect(textoDeAlcance(evaluarHora(clima, { equipo: "dron", altura: 3, gota: "fina" }, lote, []))).toContain("(aproximado)");
+  });
+
+  it("explica por qué no hay zona", () => {
+    expect(textoDeAlcance(evaluarHora({ ...clima, viento: 2 }, terrestre, lote, []))).toMatch(/^Con calma no se dibuja zona/);
+    expect(textoDeAlcance(evaluarHora({ ...clima, direccion: null }, terrestre, lote, []))).toMatch(
+      /^Sin dato de dirección del viento: no se puede dibujar la zona\. Alcance estimado: unos/,
+    );
+  });
 });
 
 describe("textos del panel", () => {
@@ -73,25 +158,82 @@ describe("textos del panel", () => {
     expect(redondearMetros(2640)).toBe(2600);
   });
 
-  it("la distancia se escribe como un valor o como un rango, siempre con «unos»", () => {
-    expect(textoDeDistancia({ minimo: 68, maximo: 68 })).toBe("unos 70 m");
-    expect(textoDeDistancia({ minimo: 47.6, maximo: 118.3 })).toBe("entre unos 50 y 120 m");
-    expect(textoDeDistancia({ minimo: 0.6, maximo: 0.6 })).toBe("menos de 1 m");
-    expect(textoDeDistancia({ minimo: 0.4, maximo: 21 })).toBe("hasta unos 20 m");
-    expect(textoDeDistancia({ minimo: 2640, maximo: 2640 })).toBe("unos 2.600 m");
+  it("la distancia se escribe redondeada, siempre con «unos»", () => {
+    expect(textoDeDistancia(68)).toMatch(/^unos 70.m$/);
+    expect(textoDeDistancia(2640)).toMatch(/^unos 2\.600.m$/);
+  });
+
+  it("la distancia de un punto al lote no se redondea a decenas ni llega a cero", () => {
+    expect(metrosDelLote(123.9)).toMatch(/^123.m$/);
+    expect(metrosDelLote(0.2)).toMatch(/^1.m$/);
+  });
+
+  it("los litros que no llegan se escriben con la precisión que tienen", () => {
+    expect(litros(0.0004)).toBe("menos de 0,1");
+    expect(litros(0.064)).toBe("6,4");
+    expect(litros(0.3)).toBe("unos 30");
   });
 
   // Entre la altura y su unidad va un espacio que no se parte, para que no queden en dos renglones.
   it("la configuración se resume en una línea", () => {
-    expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 0.5, dvm: 290 })).toBe(
+    expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 0.5, gota: "media" })).toBe(
       "Autopropulsado · 0,5 m · gota media",
     );
-    expect(textoDeConfiguracion({ equipo: "dron", altura: 2.5, dvm: 170 })).toBe("Dron · 2,5 m · gota fina");
+    expect(textoDeConfiguracion({ equipo: "dron", altura: 3, gota: "fina" })).toBe("Dron · 3 m · gota fina");
   });
 
   it("avisa cuando el aplicador movió la altura o la gota", () => {
-    expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 1, dvm: 170 })).toBe(
+    expect(textoDeConfiguracion({ equipo: "autopropulsado", altura: 1, gota: "fina" })).toBe(
       "Autopropulsado (personalizado) · 1 m · gota fina",
     );
+  });
+});
+
+describe("la franja para aplicar", () => {
+  const base: HoraClima = {
+    hora: "2026-11-29T08:00",
+    viento: 8,
+    direccion: 0,
+    rafagas: 12,
+    rafagasParcial: false,
+    temperatura: 22,
+    humedad: 62,
+    temperatura80: 21,
+    lluvia: 0,
+    lluviaParcial: false,
+    esDeDia: true,
+  };
+  const config = { equipo: "autopropulsado" as const, altura: 0.5, gota: "media" as const };
+  const horas = (climas: Partial<HoraClima>[]) =>
+    climas.map((c, i) => evaluarHora({ ...base, hora: `2026-11-29T${String(8 + i).padStart(2, "0")}:00`, ...c }, config, [], []));
+
+  it("sin ventana lo dice, con las horas que hay", () => {
+    expect(textoDeVentana(null, horas([{ lluvia: 3 }]))).toEqual({
+      titulo: "No hay dos horas seguidas para aplicar en las próximas 1 horas.",
+      detalle: "",
+    });
+  });
+
+  it("si faltan datos no los llama rojo", () => {
+    expect(textoDeVentana(null, horas([{ viento: null }, { viento: null }])).detalle).toBe(
+      "En algunas horas el pronóstico no trae datos: no se pueden evaluar.",
+    );
+  });
+
+  it("una franja verde se nombra como la mejor ventana", () => {
+    const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "ok" }, horas([{}, {}]));
+    expect(franja.titulo).toMatch(/^Mejor ventana: /);
+    expect(franja.detalle).toBe("");
+  });
+
+  it("una franja marginal dice por qué, y que no hay dos horas favorables seguidas", () => {
+    const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ rafagas: 25 }, { rafagas: 25 }]));
+    expect(franja.titulo).toBe("No hay dos horas favorables seguidas.");
+    expect(franja.detalle).toContain("marginal por ráfagas");
+  });
+
+  it("una franja con horas de noche lo advierte", () => {
+    const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "ok" }, horas([{}, { esDeDia: false }]));
+    expect(franja.detalle).toMatch(/^Incluye horas de noche/);
   });
 });

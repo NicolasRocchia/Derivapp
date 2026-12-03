@@ -6,6 +6,7 @@ import {
   frescura,
   horaLocal,
   horasVigentes,
+  tieneLoMinimo,
   traerPronostico,
 } from "./pronostico";
 import type { RespuestaOpenMeteo } from "./pronostico";
@@ -88,10 +89,30 @@ describe("datos que faltan", () => {
     expect(doce.temperatura80).toBeNull();
   });
 
-  it("una hora sin humedad, temperatura o viento conserva su lugar, marcada sin datos", () => {
+  it("una hora sin humedad, temperatura o viento conserva su lugar, con el dato en null", () => {
     const horas = convertirPronostico(respuesta, ahora);
     expect(horas.map((h) => h.hora)).toEqual(["2026-11-28T11:00", "2026-11-28T12:00", "2026-11-28T13:00"]);
-    expect(horas.map((h) => h.sinDatos === true)).toEqual([false, false, true]);
+    expect(horas.map(tieneLoMinimo)).toEqual([true, true, false]);
+    expect(horas[2].humedad).toBeNull();
+  });
+
+  it("si falta la marca siguiente de las ráfagas o la lluvia, el dato queda parcial", () => {
+    const parcial: RespuestaOpenMeteo = {
+      utc_offset_seconds: -10800,
+      hourly: { ...respuesta.hourly, wind_gusts_10m: [20, 23, 25, null], precipitation: [0, 0, 0.2, null] },
+    };
+    const [once, doce, trece] = convertirPronostico(parcial, ahora);
+    expect([once.rafagasParcial, doce.rafagasParcial, trece.rafagasParcial]).toEqual([false, true, false]);
+    expect([once.lluviaParcial, doce.lluviaParcial]).toEqual([false, true]);
+    expect(doce.rafagas).toBe(25);
+  });
+
+  it("la dirección que falta queda en null, sin inventar un rumbo", () => {
+    const sinDireccion: RespuestaOpenMeteo = {
+      utc_offset_seconds: -10800,
+      hourly: { ...respuesta.hourly, wind_direction_10m: [350, null, 10, 20] },
+    };
+    expect(convertirPronostico(sinDireccion, ahora)[0].direccion).toBeNull();
   });
 });
 
@@ -160,8 +181,26 @@ describe("pedido a Open-Meteo", () => {
     expect(falla).not.toBeInstanceOf(ServicioSaturado);
   });
 
-  it("una respuesta sin ninguna hora para evaluar es una falla, no un pronóstico vacío", async () => {
-    responder(200, { ...respuesta, hourly: { ...respuesta.hourly, wind_speed_10m: [null, null, null, null] } });
-    await expect(traerPronostico(lugar, ahora)).rejects.toThrow("sin horas");
+  it("una respuesta sin ningún dato es una falla, no un pronóstico vacío", async () => {
+    const vacia = [null, null, null, null];
+    responder(200, {
+      ...respuesta,
+      hourly: {
+        ...respuesta.hourly,
+        wind_speed_10m: vacia,
+        wind_gusts_10m: vacia,
+        temperature_2m: vacia,
+        relative_humidity_2m: vacia,
+        precipitation: vacia,
+      },
+    });
+    await expect(traerPronostico(lugar, ahora)).rejects.toThrow("sin datos");
+  });
+
+  it("una respuesta sin humedad igual se acepta: las ráfagas que trae pueden ser rojo", async () => {
+    responder(200, { ...respuesta, hourly: { ...respuesta.hourly, relative_humidity_2m: [null, null, null, null] } });
+    const pronostico = await traerPronostico(lugar, ahora);
+    expect(pronostico.horas.some(tieneLoMinimo)).toBe(false);
+    expect(pronostico.horas[0].rafagas).not.toBeNull();
   });
 });

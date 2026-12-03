@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
 import Tira from "@/components/Tira";
-import { CARTEL, FONDO, TITULO, causasDe, textoDeAlcance, textoDeConfiguracion } from "@/components/textos";
-import { cardinal, etiquetaDeBloque, etiquetaDeHora, numero } from "@/lib/formato";
-import type { HoraEnLote } from "@/motor/lote";
+import {
+  AVISO_DE_ORDENANZA,
+  CARTEL,
+  FONDO,
+  TITULO,
+  causasDe,
+  descargo,
+  filasDe,
+  litros,
+  textoDeAlcance,
+  textoDeConfiguracion,
+  textoDeVentana,
+  titularDe,
+} from "@/components/textos";
+import { cardinal, etiquetaDeHora, numero } from "@/lib/formato";
+import type { HoraEvaluada } from "@/motor/hora";
 import type { Configuracion } from "@/motor/tipos";
 import type { Ventana } from "@/motor/ventana";
 
@@ -18,11 +31,13 @@ interface Props {
   estado: Estado;
   /** Cuántas esquinas lleva marcadas el lote en curso. */
   esquinas: number;
-  horas: HoraEnLote[];
+  horas: HoraEvaluada[];
   indice: number;
   ventana: Ventana | null;
   config: Configuracion;
   cantidadDePuntos: number;
+  /** El pronóstico puede ser de la ubicación del aplicador, todavía sin lote. */
+  hayLote: boolean;
   /** De cuándo es el pronóstico que se ve, ya escrito: "de las 12:31". */
   horaDelPronostico: string;
   /** Por qué falló el último pedido. Si igual hay pronóstico a la vista, es el guardado. */
@@ -51,27 +66,17 @@ const BOTON = "min-h-11 rounded-lg px-4 text-sm font-semibold";
 const BOTON_PRINCIPAL = `${BOTON} bg-primario text-white active:bg-primario-oscuro disabled:opacity-40`;
 const BOTON_SECUNDARIO = `${BOTON} border border-primario/30 text-primario active:bg-primario/10`;
 
-function textoDeVentana(ventana: Ventana | null, horas: HoraEnLote[]): string {
-  if (!ventana) return "Sin ventana en las próximas 72 horas.";
-  const bloque = etiquetaDeBloque(
-    horas[ventana.desde].evaluacion.clima.hora,
-    horas[ventana.hasta - 1].evaluacion.clima.hora,
-  );
-  return ventana.nivel === "ok"
-    ? `Mejor ventana: ${bloque}`
-    : `Sin dos horas verdes seguidas. Lo mejor, con precaución: ${bloque}`;
-}
-
 interface PropsDeDetalle {
-  hora: HoraEnLote;
+  hora: HoraEvaluada;
   config: Configuracion;
+  hayPuntos: boolean;
   horaDelPronostico: string;
   falla: Falla | null;
   deEjemplo: boolean;
   pronosticoViejo: boolean;
 }
 
-type PropsDeNota = Omit<PropsDeDetalle, "hora" | "config">;
+type PropsDeNota = Omit<PropsDeDetalle, "hora" | "config" | "hayPuntos">;
 
 const SIN_SERVICIO: Record<Falla, string> = {
   conexion: "Sin conexión",
@@ -112,57 +117,48 @@ function NotaDelPronostico({ horaDelPronostico, falla, deEjemplo, pronosticoViej
   return <p className="text-xs text-texto-suave">Pronóstico de Open-Meteo, {horaDelPronostico}.</p>;
 }
 
-function Detalle({ hora, config, ...nota }: PropsDeDetalle) {
-  const { clima, semaforo, rumboDeriva } = hora.evaluacion;
-  const avisos = semaforo.motivos.filter((m) => m.nivel !== "ok");
+function textoDelViento(hora: HoraEvaluada): string | null {
+  const { viento, direccion } = hora.clima;
+  if (viento === null || hora.semaforo.calma) return null;
+  const velocidad = `${numero(viento, viento < 10 ? 1 : 0)} km/h`;
+  return direccion === null || hora.rumboDeriva === null
+    ? `Viento de ${velocidad}, sin dato de dirección.`
+    : `Viento del ${cardinal(direccion)} a ${velocidad}. La deriva va hacia el ${cardinal(hora.rumboDeriva)}.`;
+}
+
+function Detalle({ hora, config, hayPuntos, ...nota }: PropsDeDetalle) {
   // Una advertencia sobre el pronóstico va arriba de todo, para que no quede escondida
   // debajo del detalle. La nota común, que solo dice de dónde sale el dato, va al final.
   const conAdvertencia = nota.deEjemplo || nota.pronosticoViejo || nota.falla !== null;
-
-  if (semaforo.sinDatos) {
-    return (
-      <div className="space-y-1.5 text-sm">
-        {conAdvertencia && <NotaDelPronostico {...nota} />}
-        <p>El pronóstico no trae datos para esta hora, así que no se puede evaluar.</p>
-        {!conAdvertencia && <NotaDelPronostico {...nota} />}
-      </div>
-    );
-  }
+  const viento = textoDelViento(hora);
+  const filas = filasDe(hora);
 
   return (
     <div className="space-y-1.5 text-sm">
       {conAdvertencia && <NotaDelPronostico {...nota} />}
-      <p>
-        {semaforo.calma
-          ? "Calma: la deriva no tiene dirección."
-          : `Viento del ${cardinal(clima.direccion)} a ${numero(clima.viento, clima.viento < 10 ? 1 : 0)} km/h. La deriva va hacia el ${cardinal(rumboDeriva)}.`}
-      </p>
+      <p className="font-semibold">{titularDe(hora, hayPuntos)}</p>
+      {viento && <p>{viento}</p>}
 
-      {hora.alcanzados.length > 0 && (
-        <p className="font-semibold text-no">
-          La deriva alcanza: {hora.alcanzados.map((p) => p.nombre).join(", ")}.
-        </p>
-      )}
-      {hora.alcanzadosSoloMaximo.length > 0 && (
-        <p className="font-semibold text-precaucion">
-          El alcance máximo llega a: {hora.alcanzadosSoloMaximo.map((p) => p.nombre).join(", ")}.
-        </p>
-      )}
+      <ul className="space-y-1">
+        {filas.map((fila, i) => (
+          <li key={i} className={`flex gap-2 ${fila.nivel === "ok" ? "" : "font-medium"}`}>
+            <span className={`mt-1.5 size-2 shrink-0 rounded-full ${FONDO[fila.nivel]}`} />
+            <span>{fila.texto}</span>
+          </li>
+        ))}
+      </ul>
 
-      {avisos.length > 0 && (
-        <ul className="space-y-1">
-          {avisos.map((aviso) => (
-            <li key={aviso.variable} className="flex gap-2">
-              <span className={`mt-1.5 size-2 shrink-0 rounded-full ${FONDO[aviso.nivel]}`} />
-              <span>{aviso.texto}</span>
-            </li>
-          ))}
-        </ul>
+      {hora.sinZona !== "sin-datos" && <p className="text-texto-suave">{textoDeAlcance(hora)}</p>}
+      {hora.fraccionPerdida !== null && (
+        <p className="text-texto-suave">De cada 100 L de caldo, {litros(hora.fraccionPerdida)}&nbsp;L no llegan al cultivo.</p>
       )}
 
-      <p className="text-texto-suave">{textoDeAlcance(hora, config)}</p>
+      {hayPuntos && (hora.color === "ok" || hora.color === "precaucion") && (
+        <p className="rounded-lg bg-precaucion/10 px-2 py-1.5 text-xs font-medium">{AVISO_DE_ORDENANZA}</p>
+      )}
 
       {!conAdvertencia && <NotaDelPronostico {...nota} />}
+      <p className="text-xs text-texto-suave">{descargo(config)}</p>
     </div>
   );
 }
@@ -170,6 +166,7 @@ function Detalle({ hora, config, ...nota }: PropsDeDetalle) {
 export default function Panel(props: Props) {
   const { estado, esquinas, horas, indice, ventana, config } = props;
   const hora = horas[indice];
+  const franja = textoDeVentana(ventana, horas);
   const conPronostico = estado === "listo" || estado === "puntos" || estado === "equipo";
 
   return (
@@ -258,21 +255,24 @@ export default function Panel(props: Props) {
                 </span>
               )}
               {props.deEjemplo ? " " : indice === 0 ? "Ahora · " : ""}
-              {etiquetaDeHora(hora.evaluacion.clima.hora)}
+              {etiquetaDeHora(hora.clima.hora)}
             </p>
             <p className="text-lg leading-tight font-semibold">{TITULO[hora.color]}</p>
             {/* El porqué va en el cartel: la lista de abajo puede quedar tapada en un teléfono chico. */}
             {causasDe(hora) && <p className="mt-0.5 text-xs leading-snug font-medium text-texto">Por: {causasDe(hora)}</p>}
           </div>
 
-          <button
-            type="button"
-            className="block w-full text-left text-sm font-medium text-primario underline-offset-2 enabled:underline disabled:text-texto-suave"
-            disabled={!ventana}
-            onClick={() => ventana && props.alCambiarHora(ventana.desde)}
-          >
-            {textoDeVentana(ventana, horas)}
-          </button>
+          <div>
+            <button
+              type="button"
+              className="block w-full text-left text-sm font-medium text-primario underline-offset-2 enabled:underline disabled:text-texto-suave"
+              disabled={!ventana}
+              onClick={() => ventana && props.alCambiarHora(ventana.desde)}
+            >
+              {franja.titulo}
+            </button>
+            {franja.detalle && <p className="text-xs leading-snug text-texto-suave">{franja.detalle}</p>}
+          </div>
 
           <Tira horas={horas} indice={indice} ventana={ventana} alCambiar={props.alCambiarHora} />
 
@@ -280,6 +280,7 @@ export default function Panel(props: Props) {
             <Detalle
               hora={hora}
               config={config}
+              hayPuntos={props.hayLote && props.cantidadDePuntos > 0}
               horaDelPronostico={props.horaDelPronostico}
               falla={props.falla}
               deEjemplo={props.deEjemplo}
@@ -309,7 +310,7 @@ export default function Panel(props: Props) {
                 {props.actualizando ? "Actualizando…" : "Actualizar"}
               </button>
               <button type="button" className="min-h-11 underline" onClick={props.alMarcar}>
-                Cambiar lote
+                {props.hayLote ? "Cambiar lote" : "Marcar lote"}
               </button>
             </div>
           </div>

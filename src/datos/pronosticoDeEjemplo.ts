@@ -3,6 +3,7 @@ import { claveDeLugar, convertirPronostico, horaLocal } from "@/datos/pronostico
 import type { Pronostico, RespuestaOpenMeteo } from "@/datos/pronostico";
 import { TIEMPO_DE_EJEMPLO } from "@/datos/tiempoDeEjemplo";
 import { centroDeLote } from "@/motor/geometria";
+import type { Punto } from "@/motor/tipos";
 
 /*
  * El pronóstico sale de Open-Meteo, y hay momentos en que no se puede traer: sin señal,
@@ -13,8 +14,16 @@ import { centroDeLote } from "@/motor/geometria";
  * fueran un pronóstico, y nunca se usan para el lote de un aplicador.
  */
 
-/** El lugar del lote de ejemplo, para reconocerlo. */
+/** El lugar del lote de ejemplo. Solo no alcanza para reconocerlo: un lote propio puede tener el mismo centro. */
 export const CLAVE_DEL_EJEMPLO = claveDeLugar(centroDeLote(LOTE_DE_EJEMPLO));
+
+/** El lote es el de ejemplo, esquina por esquina. */
+export function esLoteDeEjemplo(lote: Punto[]): boolean {
+  return (
+    lote.length === LOTE_DE_EJEMPLO.length &&
+    lote.every((p, i) => p.lat === LOTE_DE_EJEMPLO[i].lat && p.lon === LOTE_DE_EJEMPLO[i].lon)
+  );
+}
 
 /**
  * Cuándo se muestran datos de ejemplo en lugar de un pronóstico. Siempre es solo en el

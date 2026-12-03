@@ -88,9 +88,12 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
             clima sea ideal.
           </p>
           <p>
-            Lo que no se sabe nunca da verde. Si al pronóstico le falta un dato, esa condición queda en
-            amarillo. Y con un pronóstico de más de 3 horas, ninguna hora se muestra en verde.
+            Lo que no se sabe nunca da verde. Si al pronóstico le falta el viento, la temperatura o la
+            humedad, la hora queda en gris y nunca entra en una ventana. Si le falta la dirección del viento,
+            o las ráfagas o la lluvia de la hora en curso, queda al menos en amarillo. Y con un pronóstico
+            de más de 3 horas, ninguna hora se muestra en verde.
           </p>
+          <p>Un punto sensible dentro del lote pone la hora en rojo con cualquier viento.</p>
         </Seccion>
 
         <Seccion titulo="La zona de deriva">
@@ -106,21 +109,29 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
             </li>
             <li>
               <strong>Alcance.</strong> Es una distancia de referencia, no una medición. Los ensayos de deriva
-              con pulverizadoras terrestres encuentran cerca de una milésima de la dosis a 30 m del lote. Ese
-              valor se escala según cuánto caldo queda en el aire, y por eso se muestra redondeado.
+              con pulverizadoras terrestres encuentran cerca de una milésima de la dosis a 30 m del lote, con
+              gota media a 0,5 m y 15 km/h. Ese valor se escala según cuánto caldo queda en el aire y según el
+              tamaño de gota, y por eso se muestra redondeado. Nunca baja de 5 m, y más allá de 2.000 m no se
+              evalúa: la hora queda al menos en amarillo.
             </li>
           </ol>
           <p>
-            La zona es el lote corrido esa distancia hacia donde va el viento, abierta en abanico. Se abre
-            más cuando el viento es flojo, porque cambia más de dirección.
+            La zona es cada borde del lote que mira hacia donde va el viento, barrido esa distancia y abierto
+            en abanico. La apertura depende del equipo y de la gota: más abierta con gota fina y con dron.
+            Un punto queda alcanzado si cae dentro de la zona o dentro del lote.
+          </p>
+          <p>
+            Con calma o con inversión térmica probable no se dibuja zona, porque la deriva no tiene
+            dirección. Lo mismo si el pronóstico no trae la dirección del viento.
           </p>
         </Seccion>
 
         <Seccion titulo="Dron y avión">
           <p>
-            El alcance es aproximado, porque el modelo no calcula el aire que mueve el equipo. En dron se
-            muestra un rango: el mínimo supone que los rotores bajan la gota y el máximo los ignora. En avión
-            el modelo se queda corto, y el resultado se multiplica por 5.
+            El alcance es aproximado, porque el modelo no calcula el aire que mueve el equipo. En dron la
+            altura va de 1 a 6 m. En avión el modelo se queda corto: el alcance se calcula como el de un
+            equipo terrestre a 0,5 m y se multiplica por 15, así que la altura de vuelo solo cambia el
+            dibujo de costado.
           </p>
         </Seccion>
 
@@ -190,7 +201,8 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
           </p>
           <p>
             Para funcionar, la app le pide el pronóstico a Open-Meteo con la ubicación del lote redondeada a
-            cerca de un kilómetro, y las imágenes del mapa a Esri según la zona que mirás.
+            cerca de un kilómetro (o la tuya, si pediste ir a tu ubicación y todavía no marcaste el lote), y
+            las imágenes del mapa a Esri según la zona que mirás.
           </p>
         </Seccion>
 

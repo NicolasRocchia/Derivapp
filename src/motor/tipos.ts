@@ -1,9 +1,12 @@
-/** Nivel del semáforo. */
-export type Nivel = "ok" | "precaucion" | "no";
+/**
+ * Nivel de una hora. "sin-datos" es que el pronóstico no trae lo mínimo para evaluarla y no
+ * hay ningún motivo conocido para el rojo: no es verde ni amarillo, y no entra en una ventana.
+ */
+export type Nivel = "ok" | "precaucion" | "sin-datos" | "no";
 
-const GRAVEDAD: Record<Nivel, number> = { ok: 0, precaucion: 1, no: 2 };
+const GRAVEDAD: Record<Nivel, number> = { ok: 0, precaucion: 1, "sin-datos": 2, no: 3 };
 
-/** El peor de varios niveles: el semáforo de una hora es el peor de sus variables. */
+/** El peor de varios niveles: el de una hora es el peor de sus variables. */
 export function peor(...niveles: Nivel[]): Nivel {
   let resultado: Nivel = "ok";
   for (const nivel of niveles) {
@@ -12,42 +15,40 @@ export function peor(...niveles: Nivel[]): Nivel {
   return resultado;
 }
 
-export type Equipo = "autopropulsado" | "dron" | "avion";
+export type Equipo = "autopropulsado" | "dron" | "avion" | "mochila";
 
-export type ClaseGota = "muy-fina" | "fina" | "media" | "gruesa" | "muy-gruesa" | "extra-gruesa";
+export type ClaseGota = "fina" | "media" | "gruesa" | "muy-gruesa" | "extra-gruesa";
 
 /** Lo que elige el aplicador. */
 export interface Configuracion {
   equipo: Equipo;
   /** Altura de aspersión, en metros sobre el techo del cultivo. */
   altura: number;
-  /** Diámetro volumétrico mediano de la gota, en micrones. */
-  dvm: number;
+  gota: ClaseGota;
 }
 
-/** Una hora del pronóstico, en las unidades de Open-Meteo. */
+/** Una hora del pronóstico, en las unidades de Open-Meteo. Lo que el pronóstico no trae queda en null. */
 export interface HoraClima {
   /** Hora local en formato ISO, por ejemplo "2026-11-29T08:00". Vale de esa hora a la siguiente. */
   hora: string;
-  /**
-   * El pronóstico no trae lo mínimo para evaluar esta hora: viento, temperatura o humedad.
-   * La hora conserva su lugar en la tira, pero es roja y sus otros campos no valen.
-   */
-  sinDatos?: boolean;
   /** Viento sostenido a 10 m, en km/h. */
-  viento: number;
+  viento: number | null;
   /** Dirección de donde viene el viento, en grados desde el norte. */
-  direccion: number;
-  /** Ráfagas máximas durante la hora y la anterior, en km/h. Null si el pronóstico no las trae. */
+  direccion: number | null;
+  /** Ráfagas máximas durante la hora y la anterior, en km/h. */
   rafagas: number | null;
+  /** Falta el dato de ráfagas de la hora en curso: lo que hay es solo el de la anterior. */
+  rafagasParcial: boolean;
   /** Temperatura a 2 m, en °C. */
-  temperatura: number;
+  temperatura: number | null;
   /** Humedad relativa, en %. */
-  humedad: number;
-  /** Temperatura a 80 m, en °C. Null si el pronóstico no la trae. */
+  humedad: number | null;
+  /** Temperatura a 80 m, en °C. */
   temperatura80: number | null;
-  /** Precipitación durante la hora y la anterior, en mm. Null si el pronóstico no la trae. */
+  /** Precipitación durante la hora y la anterior, en mm. */
   lluvia: number | null;
+  /** Falta el dato de precipitación de la hora en curso. */
+  lluviaParcial: boolean;
   esDeDia: boolean;
 }
 

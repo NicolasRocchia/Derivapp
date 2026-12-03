@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "./ejemplo";
-import { horaLocal } from "./pronostico";
-import { CLAVE_DEL_EJEMPLO, pronosticoDeEjemplo, usaDatosDeEjemplo } from "./pronosticoDeEjemplo";
+import { horaLocal, tieneLoMinimo } from "./pronostico";
+import { CLAVE_DEL_EJEMPLO, esLoteDeEjemplo, pronosticoDeEjemplo, usaDatosDeEjemplo } from "./pronosticoDeEjemplo";
 import { TIEMPO_DE_EJEMPLO } from "./tiempoDeEjemplo";
 import { configuracionInicial } from "@/motor/equipos";
 import { evaluarHora } from "@/motor/hora";
-import { evaluarHoraEnLote } from "@/motor/lote";
+import type { ClaseGota } from "@/motor/tipos";
 import { mejorVentana } from "@/motor/ventana";
 
 /** Un momento cualquiera, a esa hora de Zavalla. Las 0 de Zavalla son las 3 UTC. */
@@ -34,7 +34,7 @@ describe("pronóstico de ejemplo", () => {
       const pronostico = pronosticoDeEjemplo(ahora);
       expect(pronostico.horas).toHaveLength(72);
       expect(pronostico.horas[0].hora).toBe(horaLocal(ahora, -10800));
-      expect(pronostico.horas.some((h) => h.sinDatos)).toBe(false);
+      expect(pronostico.horas.every(tieneLoMinimo)).toBe(true);
       expect(pronostico.traido).toBe(ahora.toISOString());
     }
   });
@@ -57,7 +57,7 @@ describe("pronóstico de ejemplo", () => {
     const config = configuracionInicial("autopropulsado");
     for (let hora = 0; hora < 24; hora++) {
       const colores = pronosticoDeEjemplo(aLas(hora)).horas.map(
-        (clima) => evaluarHoraEnLote(evaluarHora(clima, config), LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO).color,
+        (clima) => evaluarHora(clima, config, LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO).color,
       );
       expect(mejorVentana(colores)?.nivel).toBe("ok");
     }
@@ -65,13 +65,13 @@ describe("pronóstico de ejemplo", () => {
 });
 
 describe("lo que muestra el ejemplo", () => {
-  const evaluar = (dvm: number) =>
+  const evaluar = (gota: ClaseGota) =>
     pronosticoDeEjemplo(aLas(18)).horas.map((clima) =>
-      evaluarHoraEnLote(evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, dvm }), LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO),
+      evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, gota }, LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO),
     );
 
   it("tiene de todo: horas favorables, marginales y no recomendadas, y menos de la mitad en rojo", () => {
-    const colores = evaluar(170).map((h) => h.color);
+    const colores = evaluar("fina").map((h) => h.color);
     const rojas = colores.filter((c) => c === "no").length;
     expect(colores).toContain("ok");
     expect(colores).toContain("precaucion");
@@ -80,13 +80,13 @@ describe("lo que muestra el ejemplo", () => {
   });
 
   it("con gota fina hay horas rojas solo porque la deriva llega a las casas, y con gota gruesa dejan de serlo", () => {
-    const fina = evaluar(170);
-    const gruesa = evaluar(370);
-    const soloPorElPunto = fina.flatMap((h, i) => (h.color === "no" && h.evaluacion.semaforo.nivel !== "no" ? [i] : []));
+    const fina = evaluar("fina");
+    const gruesa = evaluar("gruesa");
+    const soloPorElPunto = fina.flatMap((h, i) => (h.color === "no" && h.semaforo.nivel !== "no" ? [i] : []));
 
     expect(soloPorElPunto.length).toBeGreaterThan(0);
     for (const i of soloPorElPunto) {
-      expect(fina[i].alcanzados.map((p) => p.id)).toContain("casas-norte");
+      expect(fina[i].alcanzados.map((a) => a.punto.id)).toContain("casas-norte");
       expect(gruesa[i].color).not.toBe("no");
     }
   });
@@ -111,5 +111,22 @@ describe("cuándo se usan los datos de ejemplo", () => {
     expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, false, false, true)).toBe(true);
     expect(usaDatosDeEjemplo(CLAVE_DEL_EJEMPLO, true, false, true)).toBe(true);
     expect(usaDatosDeEjemplo("-33.020,-60.877", false, true, true)).toBe(false);
+  });
+});
+
+describe("cuál es el lote de ejemplo", () => {
+  it("se reconoce esquina por esquina, no por su centro", () => {
+    expect(esLoteDeEjemplo(LOTE_DE_EJEMPLO)).toBe(true);
+    expect(esLoteDeEjemplo(JSON.parse(JSON.stringify(LOTE_DE_EJEMPLO)))).toBe(true);
+    const centro = {
+      lat: LOTE_DE_EJEMPLO.reduce((s, p) => s + p.lat, 0) / LOTE_DE_EJEMPLO.length,
+      lon: LOTE_DE_EJEMPLO.reduce((s, p) => s + p.lon, 0) / LOTE_DE_EJEMPLO.length,
+    };
+    const achicado = LOTE_DE_EJEMPLO.map((p) => ({
+      lat: centro.lat + (p.lat - centro.lat) / 10,
+      lon: centro.lon + (p.lon - centro.lon) / 10,
+    }));
+    expect(esLoteDeEjemplo(achicado)).toBe(false);
+    expect(esLoteDeEjemplo([])).toBe(false);
   });
 });

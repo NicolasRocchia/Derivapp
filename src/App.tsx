@@ -10,9 +10,11 @@ import PanelPuntos from "@/components/PanelPuntos";
 import { tipoDePunto } from "@/components/tiposDePunto";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "@/datos/ejemplo";
 import { ServicioSaturado, claveDeLugar, frescura, horaLocal, traerPronostico } from "@/datos/pronostico";
-import { CLAVE_DEL_EJEMPLO, pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
+import { esLoteDeEjemplo, pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
 import {
   CLAVES,
+  CLAVES_ANTERIORES,
+  convertirConfiguracionV1,
   esConfiguracion,
   esListaDePuntos,
   esLote,
@@ -22,10 +24,9 @@ import {
 } from "@/lib/guardado";
 import type { PronosticoGuardado } from "@/lib/guardado";
 import { useVersionNueva } from "@/lib/versionNueva";
-import { configuracionInicial, dvmDeClase } from "@/motor/equipos";
+import { configuracionInicial } from "@/motor/equipos";
 import { areaDeLote, centroDeLote } from "@/motor/geometria";
 import { evaluarHora } from "@/motor/hora";
-import { evaluarHoraEnLote } from "@/motor/lote";
 import type { PuntoSensible, TipoPunto } from "@/motor/lote";
 import { peor } from "@/motor/tipos";
 import type { Configuracion, Punto } from "@/motor/tipos";
@@ -46,7 +47,8 @@ function horaDeReloj(iso: string): string {
     : `del ${fecha.toLocaleDateString("es-AR", { day: "numeric", month: "numeric" })} a las ${reloj}`;
 }
 
-const esPronosticoONada = (dato: unknown): dato is PronosticoGuardado | null => esPronosticoGuardado(dato);
+const cualquiera = (_dato: unknown): _dato is unknown => true;
+const esPronosticoONada =(dato: unknown): dato is PronosticoGuardado | null => esPronosticoGuardado(dato);
 
 /**
  * Con "?demo" en la dirección la app es una demostración: arranca en el ejemplo de
@@ -62,17 +64,30 @@ const recordar: typeof guardar = MODO_DEMO ? () => {} : guardar;
  */
 const CONFIGURACION_DE_LA_DEMO: Configuracion = {
   ...configuracionInicial("autopropulsado"),
-  dvm: dvmDeClase("fina"),
+  gota: "fina",
 };
+
+/**
+ * La configuración guardada. Una del formato anterior se convierte y se avisa qué cambió; la
+ * vieja queda donde estaba, por si otra pestaña con la versión anterior la sigue leyendo.
+ */
+function configuracionGuardada(): { config: Configuracion; aviso: string | null } {
+  if (MODO_DEMO) return { config: CONFIGURACION_DE_LA_DEMO, aviso: null };
+  const actual = leer<Configuracion | null>(CLAVES.configuracion, (d): d is Configuracion | null => esConfiguracion(d), null);
+  if (actual) return { config: actual, aviso: null };
+  const anterior = convertirConfiguracionV1(leer(CLAVES_ANTERIORES.configuracion, cualquiera, null));
+  if (!anterior) return { config: configuracionInicial("autopropulsado"), aviso: null };
+  const cambios = anterior.cambios.length > 0 ? `: ${anterior.cambios.join(" y ")}` : "";
+  return { config: anterior.config, aviso: `Se actualizó el modelo de deriva y los alcances cambiaron${cambios}.` };
+}
 
 export default function App() {
   const [lote, setLote] = useState<Punto[]>(() => (MODO_DEMO ? LOTE_DE_EJEMPLO : leer(CLAVES.lote, esLote, [])));
   const [puntos, setPuntos] = useState<PuntoSensible[]>(() =>
     MODO_DEMO ? PUNTOS_DE_EJEMPLO : leer(CLAVES.puntos, esListaDePuntos, []),
   );
-  const [config, setConfig] = useState<Configuracion>(() =>
-    MODO_DEMO ? CONFIGURACION_DE_LA_DEMO : leer(CLAVES.configuracion, esConfiguracion, configuracionInicial("autopropulsado")),
-  );
+  const [inicial] = useState(configuracionGuardada);
+  const [config, setConfig] = useState<Configuracion>(inicial.config);
   const [borrador, setBorrador] = useState<Punto[] | null>(null);
   const [modo, setModo] = useState<Modo>("principal");
   const [vista, setVista] = useState<"mapa" | "corte">("mapa");
@@ -86,7 +101,7 @@ export default function App() {
   /** La hora elegida en la tira. Null es la hora en curso. */
   const [horaElegida, setHoraElegida] = useState<string | null>(null);
   const [ubicacion, setUbicacion] = useState<{ punto: Punto; marca: number } | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(inicial.aviso);
   const [verAyuda, setVerAyuda] = useState(false);
   /** Cuántas veces se pidió volver a encuadrar el mapa. */
   const [encuadres, setEncuadres] = useState(0);
@@ -108,6 +123,15 @@ export default function App() {
   }, []);
   const horaDelReloj = Math.floor(ahora / 3_600_000);
 
+  // El pronóstico es del lote. Sin lote, de donde está el aplicador, para que vea el clima
+  // antes de marcarlo.
+  const hayLote = lote.length >= 3;
+  const esEjemplo = useMemo(() => esLoteDeEjemplo(lote), [lote]);
+  const lugar = useMemo<Punto | null>(
+    () => (hayLote ? centroDeLote(lote) : (ubicacion?.punto ?? null)),
+    [hayLote, lote, ubicacion],
+  );
+
   useEffect(() => recordar(CLAVES.lote, lote), [lote]);
   useEffect(() => recordar(CLAVES.puntos, puntos), [puntos]);
   useEffect(() => recordar(CLAVES.configuracion, config), [config]);
@@ -115,11 +139,11 @@ export default function App() {
   // El pronóstico se pide al cambiar el lote, al pedirlo el aplicador y con cada hora
   // nueva. Lo guardado se muestra enseguida y lo nuevo lo reemplaza cuando llega.
   useEffect(() => {
-    if (lote.length < 3) return;
+    if (!lugar) return;
     let vigente = true;
-    const clave = claveDeLugar(centroDeLote(lote));
+    const clave = claveDeLugar(lugar);
     // En la demostración el ejemplo no sale a la red: usa los datos de ejemplo.
-    if (MODO_DEMO && clave === CLAVE_DEL_EJEMPLO) return;
+    if (MODO_DEMO && esEjemplo) return;
     const guardado = leer(CLAVES.pronostico, esPronosticoONada, null);
     const respaldo = guardado?.clave === clave ? guardado : null;
 
@@ -128,7 +152,7 @@ export default function App() {
     setActualizando(true);
     setPronostico((actual) => (actual?.clave === clave ? actual : respaldo));
 
-    traerPronostico(centroDeLote(lote))
+    traerPronostico(lugar)
       .then((nuevo) => {
         if (!vigente) return;
         const completo: PronosticoGuardado = { clave, ...nuevo };
@@ -146,7 +170,7 @@ export default function App() {
     return () => {
       vigente = false;
     };
-  }, [lote, intento, horaDelReloj]);
+  }, [lugar, esEjemplo, intento, horaDelReloj]);
 
   // El aviso se borra solo.
   useEffect(() => {
@@ -155,8 +179,12 @@ export default function App() {
     return () => clearTimeout(reloj);
   }, [aviso]);
 
-  const claveDelLote = useMemo(() => (lote.length >= 3 ? claveDeLugar(centroDeLote(lote)) : ""), [lote]);
-  const fallaDelLote = falla?.clave === claveDelLote ? falla.tipo : null;
+  const claveDelLugar = lugar ? claveDeLugar(lugar) : "";
+  // Los datos de ejemplo son de Zavalla: solo valen para el lote de ejemplo, no para un lote
+  // propio con el mismo centro ni para alguien que está parado ahí sin lote.
+  const claveDelLote = esEjemplo ? claveDelLugar : "";
+  const fallaDelLugar = falla?.clave === claveDelLugar ? falla.tipo : null;
+  const fallaDelLote = hayLote ? fallaDelLugar : null;
 
   // Un pronóstico envejece: pasadas 3 horas no puede dar verde, y pasadas 12 no se usa.
   const edad = pronostico ? frescura(pronostico.traido, new Date(ahora)) : "vencido";
@@ -181,8 +209,8 @@ export default function App() {
   const horas = useMemo(
     () =>
       climas.map((clima) => {
-        const hora = evaluarHoraEnLote(evaluarHora(clima, config), lote, puntos);
-        // Con datos viejos, lo mejor que puede ser una hora es amarilla.
+        const hora = evaluarHora(clima, config, lote, puntos);
+        // Con datos viejos, lo mejor que puede ser una hora es amarilla. Una gris sigue gris.
         return pronosticoViejo ? { ...hora, color: peor(hora.color, "precaucion") } : hora;
       }),
     [climas, config, lote, puntos, pronosticoViejo],
@@ -191,7 +219,7 @@ export default function App() {
   // Si la hora elegida ya pasó o no está en el pronóstico, se vuelve a la hora en curso.
   const indice = Math.max(
     0,
-    horas.findIndex((h) => h.evaluacion.clima.hora === horaElegida),
+    horas.findIndex((h) => h.clima.hora === horaElegida),
   );
   const hora = horas[indice];
   const hayPronostico = horas.length > 0;
@@ -199,7 +227,7 @@ export default function App() {
   const estado: Estado =
     borrador !== null
       ? "marcando"
-      : lote.length < 3
+      : lugar === null || (!hayLote && !hayPronostico)
         ? "inicio"
         : hayPronostico
           ? modo === "principal"
@@ -298,11 +326,9 @@ export default function App() {
           lote={lote}
           borrador={borrador}
           zona={conPronostico ? (hora?.zona ?? null) : null}
-          zonaMaxima={conPronostico ? (hora?.zonaMaxima ?? null) : null}
           nivel={hora?.color ?? "ok"}
           puntos={puntos}
-          alcanzados={conPronostico ? (hora?.alcanzados ?? []).map((p) => p.id).join(",") : ""}
-          enRango={conPronostico ? (hora?.alcanzadosSoloMaximo ?? []).map((p) => p.id).join(",") : ""}
+          alcanzados={conPronostico ? (hora?.alcanzados ?? []).map((a) => a.punto.id).join(",") : ""}
           apuntando={modo === "puntos" && tipoNuevo !== null}
           // El panel cambia de alto al mostrar el pronóstico: ahí el mapa vuelve a encuadrar.
           encuadre={(conPronostico ? 1 : 0) + 2 * encuadres}
@@ -380,14 +406,15 @@ export default function App() {
         ventana={ventana}
         config={config}
         cantidadDePuntos={puntos.length}
+        hayLote={hayLote}
         horaDelPronostico={pronostico ? horaDeReloj(pronostico.traido) : ""}
-        falla={fallaDelLote}
+        falla={fallaDelLugar}
         deEjemplo={deEjemplo}
         pronosticoViejo={pronosticoViejo}
         actualizando={actualizando}
         alActualizar={() => setIntento((n) => n + 1)}
         alIrAMiUbicacion={irAMiUbicacion}
-        alCambiarHora={(nuevo) => setHoraElegida(horas[nuevo]?.evaluacion.clima.hora ?? null)}
+        alCambiarHora={(nuevo) => setHoraElegida(horas[nuevo]?.clima.hora ?? null)}
         alMarcar={() => {
           cerrarModo();
           setBorrador([]);

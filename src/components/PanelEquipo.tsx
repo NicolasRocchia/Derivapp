@@ -1,13 +1,13 @@
-import { CARTEL, TITULO, textoDeDistancia } from "@/components/textos";
+import { CARTEL, TITULO, metrosDelLote, textoDeDistancia } from "@/components/textos";
 import { etiquetaDeHora, numero } from "@/lib/formato";
 import { CLASES_GOTA, EQUIPOS, configuracionInicial } from "@/motor/equipos";
-import type { HoraEnLote } from "@/motor/lote";
+import type { HoraEvaluada } from "@/motor/hora";
 import type { Configuracion } from "@/motor/tipos";
 
 interface Props {
   config: Configuracion;
   /** La hora elegida: muestra al instante el efecto de cada cambio. */
-  hora: HoraEnLote | undefined;
+  hora: HoraEvaluada | undefined;
   /** La hora sale de datos de ejemplo, no de un pronóstico. */
   deEjemplo: boolean;
   alCambiar: (config: Configuracion) => void;
@@ -18,11 +18,18 @@ const OPCION = "min-h-10 min-w-0 rounded-lg border px-1 text-[13px] leading-tigh
 const elegida = (si: boolean) =>
   si ? "border-primario bg-primario text-white" : "border-primario/30 text-primario";
 
-function resumen(hora: HoraEnLote, aproximado: boolean): string {
-  const { alcance } = hora.evaluacion;
-  if (alcance === null) return "Sin zona: la deriva es difusa.";
-  const alcanza = hora.alcanzados.length > 0 ? ` Alcanza: ${hora.alcanzados.map((p) => p.nombre).join(", ")}.` : "";
-  return `Alcance: ${textoDeDistancia(alcance)}${aproximado ? " (aproximado)" : ""}.${alcanza}`;
+function resumen(hora: HoraEvaluada): string {
+  const { alcance, alcanzados, sinZona } = hora;
+  if (sinZona === "sin-datos") return "El pronóstico no trae datos para esta hora.";
+  if (alcance === null) return "Sin zona: la deriva no tiene dirección.";
+  const aproximado = alcance.aproximado ? " (aproximado)" : "";
+  const primero = alcanzados[0];
+  const alcanza = primero
+    ? primero.distancia > 0
+      ? ` Alcanza ${primero.punto.nombre}, a ${metrosDelLote(primero.distancia)} del lote.`
+      : ` ${primero.punto.nombre} está dentro del lote.`
+    : "";
+  return `Alcance: ${textoDeDistancia(alcance.metros)}${aproximado}.${alcanza}`;
 }
 
 /** Las palancas del aplicador: lo que puede cambiar él, además de esperar. */
@@ -46,15 +53,15 @@ export default function PanelEquipo({ config, hora, deEjemplo, alCambiar, alCerr
         <div className={`rounded-xl border-l-4 px-3 py-1.5 ${CARTEL[hora.color]}`}>
           <p className="text-xs font-medium text-texto-suave">
             {deEjemplo ? "Ejemplo · " : ""}
-            {etiquetaDeHora(hora.evaluacion.clima.hora)} · {TITULO[hora.color]}
+            {etiquetaDeHora(hora.clima.hora)} · {TITULO[hora.color]}
           </p>
-          <p className="text-sm leading-snug font-semibold">{resumen(hora, perfil.aproximado)}</p>
+          <p className="text-sm leading-snug font-semibold">{resumen(hora)}</p>
         </div>
       )}
 
       <div>
         <p className="mb-1 text-xs font-semibold text-texto-suave">Equipo</p>
-        <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-2">
+        <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-2">
           {Object.values(EQUIPOS).map((equipo) => (
             <button
               key={equipo.id}
@@ -71,31 +78,36 @@ export default function PanelEquipo({ config, hora, deEjemplo, alCambiar, alCerr
 
       <div>
         <label htmlFor="altura" className="flex items-baseline justify-between text-xs font-semibold text-texto-suave">
-          <span>Altura de aspersión sobre el cultivo</span>
-          <span className="text-sm text-texto">{numero(config.altura, 1)} m</span>
+          <span>{config.equipo === "avion" ? "Altura de vuelo sobre el cultivo" : "Altura de aspersión sobre el cultivo"}</span>
+          <span className="text-sm text-texto">{numero(config.altura, 1)}&nbsp;m</span>
         </label>
         <input
           id="altura"
           type="range"
           min={perfil.alturaMinima}
           max={perfil.alturaMaxima}
-          step={0.1}
+          step={config.equipo === "dron" || config.equipo === "avion" ? 0.5 : 0.1}
           value={config.altura}
           onChange={(evento) => alCambiar({ ...config, altura: Number(evento.target.value) })}
           className="h-8 w-full accent-primario"
         />
+        {config.equipo === "avion" && (
+          <p className="text-xs text-texto-suave">
+            En avión la altura no cambia el alcance estimado: solo mueve el dibujo de costado.
+          </p>
+        )}
       </div>
 
       <div>
         <p className="mb-1 text-xs font-semibold text-texto-suave">Tamaño de gota</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           {CLASES_GOTA.map((clase) => (
             <button
               key={clase.id}
               type="button"
-              aria-pressed={clase.dvm === config.dvm}
-              onClick={() => alCambiar({ ...config, dvm: clase.dvm })}
-              className={`${OPCION} ${elegida(clase.dvm === config.dvm)}`}
+              aria-pressed={clase.id === config.gota}
+              onClick={() => alCambiar({ ...config, gota: clase.id })}
+              className={`${OPCION} ${elegida(clase.id === config.gota)}`}
             >
               {clase.nombre}
             </button>

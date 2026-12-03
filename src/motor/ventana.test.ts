@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Nivel } from "./tipos";
 import { mejorVentana } from "./ventana";
 
-// v = verde, a = amarillo, r = rojo. Una letra por hora.
-const horas = (texto: string): Nivel[] =>
-  [...texto].map((letra) => (letra === "v" ? "ok" : letra === "a" ? "precaucion" : "no"));
+// v = verde, a = amarillo, g = gris, r = rojo. Una letra por hora.
+const NIVEL: Record<string, Nivel> = { v: "ok", a: "precaucion", g: "sin-datos", r: "no" };
+const horas = (texto: string): Nivel[] => [...texto].map((letra) => NIVEL[letra]);
 
 describe("mejor ventana", () => {
   it("es el bloque más largo de horas verdes seguidas", () => {
@@ -27,5 +27,11 @@ describe("mejor ventana", () => {
     expect(mejorVentana(horas("rvrarvr"))).toBeNull();
     expect(mejorVentana(horas("rrrr"))).toBeNull();
     expect(mejorVentana([])).toBeNull();
+  });
+
+  it("una hora gris corta la ventana: no se sabe qué pasa en ella", () => {
+    expect(mejorVentana(horas("vgv"))).toBeNull();
+    expect(mejorVentana(horas("agaa"))).toEqual({ desde: 2, hasta: 4, nivel: "precaucion" });
+    expect(mejorVentana(horas("vvgvvv"))).toEqual({ desde: 3, hasta: 6, nivel: "ok" });
   });
 });

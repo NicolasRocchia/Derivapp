@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esConfiguracion, esListaDePuntos, esLote, esPronosticoGuardado } from "./guardado";
+import { convertirConfiguracionV1, esConfiguracion, esListaDePuntos, esLote, esPronosticoGuardado } from "./guardado";
 
 // Lo guardado en el teléfono puede venir de una versión vieja o estar roto:
 // se acepta solo lo que tiene la forma esperada.
@@ -22,18 +22,18 @@ describe("validación de lo guardado", () => {
     expect(esListaDePuntos([{ id: "a", tipo: "escuela", nombre: "Escuela" }])).toBe(false);
   });
 
-  it("una configuración necesita un equipo conocido y números positivos", () => {
-    expect(esConfiguracion({ equipo: "dron", altura: 2.5, dvm: 170 })).toBe(true);
-    expect(esConfiguracion({ equipo: "tractor", altura: 2.5, dvm: 170 })).toBe(false);
-    expect(esConfiguracion({ equipo: "dron", altura: 0, dvm: 170 })).toBe(false);
-    expect(esConfiguracion({ equipo: "dron", altura: 2.5 })).toBe(false);
+  it("una configuración necesita un equipo y una gota conocidos, y una altura dentro del rango", () => {
+    expect(esConfiguracion({ equipo: "dron", altura: 3, gota: "fina" })).toBe(true);
+    expect(esConfiguracion({ equipo: "mochila", altura: 0.3, gota: "gruesa" })).toBe(true);
+    expect(esConfiguracion({ equipo: "tractor", altura: 3, gota: "fina" })).toBe(false);
+    expect(esConfiguracion({ equipo: "dron", altura: 3, gota: "muy-fina" })).toBe(false);
+    expect(esConfiguracion({ equipo: "dron", altura: 0.5, gota: "fina" })).toBe(false);
+    expect(esConfiguracion({ equipo: "autopropulsado", altura: 500, gota: "media" })).toBe(false);
+    expect(esConfiguracion({ equipo: "dron", altura: 3, dvm: 170 })).toBe(false);
     expect(esConfiguracion(null)).toBe(false);
   });
 
-  it("no acepta valores fuera de lo que tiene sentido físico", () => {
-    // Un DVM gigante daría un alcance casi nulo y una hora verde que no corresponde.
-    expect(esConfiguracion({ equipo: "avion", altura: 3, dvm: 1e308 })).toBe(false);
-    expect(esConfiguracion({ equipo: "avion", altura: 500, dvm: 290 })).toBe(false);
+  it("no acepta coordenadas fuera del mapa", () => {
     expect(esLote([{ lat: 200, lon: -60.8 }])).toBe(false);
     expect(esLote([{ lat: -33, lon: 999 }])).toBe(false);
   });
@@ -44,16 +44,52 @@ describe("validación de lo guardado", () => {
       viento: 10,
       direccion: 0,
       rafagas: null,
+      rafagasParcial: false,
       temperatura: 29,
       humedad: 44,
       temperatura80: null,
       lluvia: null,
+      lluviaParcial: false,
       esDeDia: true,
     };
     const guardado = { clave: "-33.013,-60.877", traido: "2026-11-28T14:30:00.000Z", desfaseSegundos: -10800 };
-    expect(esPronosticoGuardado({ ...guardado, horas: [hora, { ...hora, sinDatos: true }] })).toBe(true);
+    expect(esPronosticoGuardado({ ...guardado, horas: [hora, { ...hora, viento: null, humedad: null }] })).toBe(true);
+    // El formato anterior no decía qué dato era parcial: se descarta.
+    expect(esPronosticoGuardado({ ...guardado, horas: [{ ...hora, rafagasParcial: undefined }] })).toBe(false);
     expect(esPronosticoGuardado({ ...guardado, horas: [{ ...hora, viento: "fuerte" }] })).toBe(false);
     expect(esPronosticoGuardado({ ...guardado, horas: "ninguna" })).toBe(false);
     expect(esPronosticoGuardado({ horas: [hora] })).toBe(false);
+  });
+});
+
+describe("configuración del formato anterior", () => {
+  it("la gota pasa a la clase de DVM más cercano y, a igual distancia, a la más fina", () => {
+    expect(convertirConfiguracionV1({ equipo: "autopropulsado", altura: 0.5, dvm: 290 })).toEqual({
+      config: { equipo: "autopropulsado", altura: 0.5, gota: "media" },
+      cambios: [],
+    });
+    expect(convertirConfiguracionV1({ equipo: "dron", altura: 2.5, dvm: 230 })?.config.gota).toBe("fina");
+    expect(convertirConfiguracionV1({ equipo: "dron", altura: 2.5, dvm: 231 })?.config.gota).toBe("media");
+  });
+
+  it("la gota muy fina pasa a fina y lo dice", () => {
+    const conversion = convertirConfiguracionV1({ equipo: "avion", altura: 3, dvm: 85 });
+    expect(conversion?.config).toEqual({ equipo: "avion", altura: 3, gota: "fina" });
+    expect(conversion?.cambios).toEqual(["la gota muy fina pasó a fina, que es la más fina del modelo nuevo"]);
+  });
+
+  it("una altura fuera del rango nuevo se lleva al borde y lo dice", () => {
+    const conversion = convertirConfiguracionV1({ equipo: "dron", altura: 0.5, dvm: 170 });
+    expect(conversion?.config.altura).toBe(1);
+    expect(conversion?.cambios).toEqual(["la altura pasó de 0,5 a 1 m"]);
+  });
+
+  it("convertir dos veces da lo mismo, y lo que no es una v1 válida no se convierte", () => {
+    const v1 = { equipo: "dron", altura: 2.5, dvm: 170 };
+    expect(convertirConfiguracionV1(v1)).toEqual(convertirConfiguracionV1(v1));
+    expect(convertirConfiguracionV1({ equipo: "mochila", altura: 0.3, dvm: 370 })).toBeNull();
+    expect(convertirConfiguracionV1({ equipo: "dron", altura: 2.5, dvm: 1e308 })).toBeNull();
+    expect(convertirConfiguracionV1({ equipo: "dron", altura: 3, gota: "fina" })).toBeNull();
+    expect(convertirConfiguracionV1(null)).toBeNull();
   });
 });
