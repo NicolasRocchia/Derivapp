@@ -9,12 +9,12 @@ Es un prototipo construido en la Aleph Hackathon Rosario, el 28 de noviembre de 
 ## Qué hace
 
 - **Marcás tu lote** tocando las esquinas sobre la imagen satelital.
-- **Trae el pronóstico** de las próximas 72 horas y pinta cada hora de verde, amarillo o rojo, según viento, ráfagas, Delta T, inversión térmica y lluvia.
+- **Trae el pronóstico** de las próximas 72 horas y pinta cada hora de verde, amarillo o rojo, según viento, ráfagas, Delta T, inversión térmica y lluvia. Una hora a la que le falta el viento, la temperatura o la humedad queda en gris y no entra en ninguna ventana.
 - **Dibuja hacia dónde va la deriva** a cada hora y hasta dónde llegaría, sobre el mapa.
 - **Mira lo que rodea al lote:** si la zona alcanza una escuela, una casa o un curso de agua que marcaste, esa hora pasa a rojo aunque el clima sea ideal.
 - **Propone la mejor ventana** para aplicar.
-- **Te deja probar otra forma de aplicar:** equipo, altura y tamaño de gota cambian la zona al instante.
-- **Muestra el corte lateral:** qué gotas caen y cuáles se van con el viento.
+- **Te deja probar otra forma de aplicar:** equipo (autopropulsado, dron, avión o mochila), altura y tamaño de gota cambian la zona al instante.
+- **Muestra el corte lateral:** qué gotas caen y cuáles se van con el viento, cuántos litros de cada 100 no llegan al cultivo y qué cambia con una gota más gruesa o bajando la altura.
 
 Es un modelo orientativo. Sirve para comparar horas y formas de aplicar, no para predecir metros exactos, y no reemplaza la receta, la etiqueta ni las distancias que fija cada ordenanza.
 
@@ -33,7 +33,7 @@ npm test
 npm run build
 ```
 
-El cálculo vive en `src/motor`, separado de la pantalla y cubierto por tests que reproducen los valores de control del diseño.
+El cálculo vive en `src/motor`, separado de la pantalla. Es el motor de deriva de AgroConnect, el mismo de la app Android: el alcance fraccion-r2 y la zona edge-v2, que barre cada borde del lote que mira a sotavento. Los tests reproducen sus vectores de control (`src/motor/datosDePrueba/alcance_r2.json`, copiado de la app Android) y comparan la zona contra una referencia de fuerza bruta. Si cambia una constante del motor, hay que cambiarla en los dos lados.
 
 ## Demostración sin depender de la red
 
