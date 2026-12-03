@@ -16,7 +16,17 @@ Es un prototipo construido en la Aleph Hackathon Rosario, el 28 de noviembre de 
 - **Te deja probar otra forma de aplicar:** equipo (autopropulsado, dron, avión o mochila), altura y tamaño de gota cambian la zona al instante.
 - **Muestra el corte lateral:** qué gotas caen y cuáles se van con el viento, cuántos litros de cada 100 no llegan al cultivo y qué cambia con una gota más gruesa o bajando la altura.
 
-Es un modelo orientativo. Sirve para comparar horas y formas de aplicar, no para predecir metros exactos, y no reemplaza la receta, la etiqueta ni las distancias que fija cada ordenanza.
+Además trae las herramientas de campo de la app Android, en el menú ☰ de la barra:
+
+- **Caldo:** cuánto poner de cada producto en cada tanque, y cuánta agua.
+- **Calibración:** el caudal que necesitás por pico o del dron, y cuánto te desviás con el que mediste.
+- **Conversor de dosis:** de concentración cada 100 litros a dosis por hectárea, y al revés.
+- **Autonomía del dron:** cuántos vuelos y cuánto tiempo pide un lote, y cuánto cargar en cada vuelo.
+- **Costos y rentabilidad:** cuánto deja un trabajo según las hectáreas y el recorrido.
+
+Funcionan sin conexión, y los datos de la máquina o del dron quedan guardados en el teléfono.
+
+El modelo de deriva es orientativo. Sirve para comparar horas y formas de aplicar, no para predecir metros exactos, y no reemplaza la receta, la etiqueta ni las distancias que fija cada ordenanza.
 
 ## Stack
 
@@ -33,7 +43,9 @@ npm test
 npm run build
 ```
 
-El cálculo vive en `src/motor`, separado de la pantalla. Es el motor de deriva de AgroConnect, el mismo de la app Android: el alcance fraccion-r2 y la zona edge-v2, que barre cada borde del lote que mira a sotavento. Los tests reproducen sus vectores de control (`src/motor/datosDePrueba/alcance_r2.json`, copiado de la app Android) y comparan la zona contra una referencia de fuerza bruta. Si cambia una constante del motor, hay que cambiarla en los dos lados.
+Las fórmulas de las herramientas viven en `src/herramientas`, con los mismos casos de prueba que la app Android.
+
+El cálculo de la deriva vive en `src/motor`, separado de la pantalla. Es el motor de deriva de AgroConnect, el mismo de la app Android: el alcance fraccion-r2 y la zona edge-v2, que barre cada borde del lote que mira a sotavento. Los tests reproducen sus vectores de control (`src/motor/datosDePrueba/alcance_r2.json`, copiado de la app Android) y comparan la zona contra una referencia de fuerza bruta. Si cambia una constante del motor, hay que cambiarla en los dos lados.
 
 ## Demostración sin depender de la red
 
@@ -50,4 +62,4 @@ Con `?demo` al final de la dirección, [derivapp.pages.dev/?demo](https://deriva
 
 - La idea y los umbrales agronómicos vienen de AgroConnect, la plataforma de recetas y fiscalización de aplicaciones para la que está pensada.
 - El diseño del motor de deriva se escribió el día anterior a la hackatón.
-- Todo el código de este repositorio se escribió durante la hackatón.
+- El prototipo se escribió durante la hackatón. Después se sumaron el motor de deriva de AgroConnect y las herramientas de campo, traídos de la app Android.
