@@ -9,6 +9,8 @@ import PanelEquipo from "@/components/PanelEquipo";
 import PanelPuntos from "@/components/PanelPuntos";
 import { tipoDePunto } from "@/components/tiposDePunto";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "@/datos/ejemplo";
+import Herramientas from "@/herramientas/Herramientas";
+import { useRuta } from "@/herramientas/ruta";
 import { ServicioSaturado, claveDeLugar, frescura, horaLocal, traerPronostico } from "@/datos/pronostico";
 import { esLoteDeEjemplo, pronosticoDeEjemplo, usaDatosDeEjemplo } from "@/datos/pronosticoDeEjemplo";
 import {
@@ -23,6 +25,7 @@ import {
   leer,
 } from "@/lib/guardado";
 import type { PronosticoGuardado } from "@/lib/guardado";
+import { MODO_DEMO } from "@/lib/demo";
 import { useVersionNueva } from "@/lib/versionNueva";
 import { configuracionInicial } from "@/motor/equipos";
 import { areaDeLote, centroDeLote } from "@/motor/geometria";
@@ -50,13 +53,6 @@ function horaDeReloj(iso: string): string {
 const cualquiera = (_dato: unknown): _dato is unknown => true;
 const esPronosticoONada =(dato: unknown): dato is PronosticoGuardado | null => esPronosticoGuardado(dato);
 
-/**
- * Con "?demo" en la dirección la app es una demostración: arranca en el ejemplo de
- * Zavalla con los datos de ejemplo, sin pedirle nada a Open-Meteo, para mostrarla sin
- * depender de la red. Los datos siguen rotulados como ejemplo.
- */
-const MODO_DEMO = new URLSearchParams(window.location.search).has("demo");
-/** En la demostración no se guarda nada: lo que el aplicador tiene en el teléfono no se toca. */
 const recordar: typeof guardar = MODO_DEMO ? () => {} : guardar;
 /**
  * La demostración arranca con gota fina: la zona de deriva se ve bien en el mapa, y pasar
@@ -106,6 +102,7 @@ export default function App() {
   /** Cuántas veces se pidió volver a encuadrar el mapa. */
   const [encuadres, setEncuadres] = useState(0);
   const version = useVersionNueva();
+  const { ruta, ir, volver } = useRuta();
 
   // El reloj de la app. Sin él, una pantalla abierta desde el mediodía seguiría llamando
   // "ahora" a las 12 a las tres de la tarde. También se pone en hora al volver a la app.
@@ -296,7 +293,18 @@ export default function App() {
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-fondo text-texto">
-      <header className="flex items-center gap-2 bg-primario px-4 py-1.5 text-white">
+      <header className="flex items-center gap-2 bg-primario py-1.5 pr-4 pl-1 text-white">
+        <button
+          type="button"
+          onClick={() => ir("herramientas")}
+          aria-label="Herramientas"
+          title="Herramientas"
+          className="grid size-11 shrink-0 place-items-center rounded-full active:bg-white/15"
+        >
+          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
         <h1 className="text-base leading-tight font-semibold">Derivapp</h1>
         <p className="text-xs font-medium text-white/70">AgroConnect</p>
         <button
@@ -448,6 +456,8 @@ export default function App() {
       </Panel>
 
       {verAyuda && <ComoSeCalcula enDemostracion={MODO_DEMO} alCerrar={() => setVerAyuda(false)} />}
+
+      {ruta && <Herramientas ruta={ruta} alIr={ir} alVolver={volver} />}
     </div>
   );
 }
