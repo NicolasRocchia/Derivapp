@@ -46,7 +46,7 @@
   <body>
     <header>
       <h1>Política de privacidad de DerivApp</h1>
-      <p>Última actualización: 30 de noviembre de 2026</p>
+      <p>Última actualización: 9 de diciembre de 2026</p>
     </header>
     <main>
       <p>
@@ -63,43 +63,88 @@
 
       <h2>Ubicación</h2>
       <p>
-        La herramienta "Condiciones ahora" pide permiso para usar la ubicación del teléfono. Se usa solo para pedir el
-        pronóstico del lugar donde estás, y solo mientras tenés esa pantalla abierta.
+        Dos herramientas piden permiso para usar la ubicación del teléfono. La piden al abrir su pantalla, nunca en
+        segundo plano:
       </p>
       <ul>
         <li>
-          La ubicación se envía a Open-Meteo, el servicio que da el pronóstico, redondeada a dos decimales de latitud y
-          longitud. Eso equivale a cerca de un kilómetro: alcanza para el pronóstico y no indica el punto exacto.
+          "Condiciones ahora", para pedir el pronóstico del lugar donde estás. Si dejás la pantalla abierta, la vuelve a
+          pedir cuando cambia la hora, para actualizar el pronóstico.
         </li>
-        <li>La app no guarda tu ubicación ni la envía a ningún otro lado.</li>
-        <li>Si no das el permiso, esa herramienta no funciona y las demás sí.</li>
+        <li>
+          "Deriva", para abrir el mapa en la zona donde estás y pedir su pronóstico. Si ya marcaste un lote, no pide la
+          ubicación: usa la del lote.
+        </li>
+      </ul>
+      <p>Qué se hace con ella:</p>
+      <ul>
+        <li>
+          Para el pronóstico, la ubicación o el centro del lote se envían a Open-Meteo redondeados a dos decimales de
+          latitud y longitud. Eso equivale a cerca de un kilómetro: alcanza para el pronóstico y no indica el punto
+          exacto.
+        </li>
+        <li>
+          El mapa de "Deriva" muestra imágenes satelitales de Esri. Para dibujarlo, el teléfono le pide a Esri las
+          imágenes de la zona que se ve en pantalla, así que Esri puede saber qué zona estás mirando: al abrir el mapa,
+          la de tu ubicación; después, la del lote y los puntos que marcaste, o la zona a la que muevas el mapa. Cuanto
+          más acercás el mapa, más chica es esa zona.
+        </li>
+        <li>La app no guarda la ubicación del teléfono ni la envía a otros servicios.</li>
+        <li>
+          Si no das el permiso, "Condiciones ahora" no funciona y en "Deriva" podés marcar el lote a mano en el mapa. Las
+          demás herramientas no usan la ubicación.
+        </li>
       </ul>
 
       <h2>Datos que quedan en tu teléfono</h2>
       <p>
         Para no hacerte cargar lo mismo cada vez, la app recuerda en el propio teléfono algunos datos que escribís:
-        capacidad del tanque, volumen de aplicación, datos del drone, tus costos y el tipo de equipo. Esos datos no salen
-        del teléfono y se borran al desinstalar la app o al borrar sus datos desde los ajustes de Android.
+        capacidad del tanque, volumen de aplicación, datos del drone, tus costos y el tipo de equipo. También recuerda el
+        lote y los puntos sensibles que marcás en "Deriva", con los nombres que les pusiste.
+      </p>
+      <p>
+        Del lote y de los puntos solo sale lo que se explica en "Ubicación": el centro del lote, redondeado, para el
+        pronóstico, y la zona que muestra el mapa. La app no envía a ningún servicio los nombres de los puntos ni el
+        resto de estos datos.
+      </p>
+      <p>
+        La excepción es la copia de seguridad de Android: si la tenés activada, el sistema puede incluir estos datos en
+        la copia que guarda en tu cuenta de Google, y devolverlos si reinstalás la app o pasás a otro teléfono. Al
+        desinstalar la app o borrar sus datos desde los ajustes de Android, se borran del teléfono; la copia de seguridad
+        se maneja desde los ajustes de copia de seguridad del teléfono.
       </p>
 
       <h2>Servicios de terceros</h2>
       <p>
-        La app consulta dos servicios externos. Como cualquier servicio de internet, pueden ver la dirección IP desde la
-        que se hace la consulta.
+        Mientras la usás, la app consulta cuatro servicios externos. Todas las consultas viajan cifradas por HTTPS. Como
+        cualquier servicio de internet, pueden ver la dirección IP desde la que se hace la consulta.
       </p>
       <ul>
         <li>
-          <strong>Open-Meteo</strong> (pronóstico del tiempo): recibe la ubicación redondeada. Sus condiciones están en
-          <a href="https://open-meteo.com/en/terms">open-meteo.com/en/terms</a>.
+          <strong>Open-Meteo</strong> (pronóstico del tiempo): recibe la ubicación o el centro del lote, redondeados.
+          Guarda los registros de sus servidores, que pueden incluir esas coordenadas, y los borra a los 90 días. Sus
+          condiciones están en <a href="https://open-meteo.com/en/terms">open-meteo.com/en/terms</a>.
         </li>
         <li>
-          <strong>NOAA Space Weather Prediction Center</strong> (índice Kp): no recibe ningún dato tuyo. La consulta es
-          la misma para todos los usuarios.
+          <strong>Esri</strong> (imágenes satelitales del mapa de "Deriva"): recibe el pedido de las imágenes de la zona
+          que se ve en el mapa. No recibe el dibujo del lote ni los nombres de los puntos. Su política de privacidad está
+          en
+          <a href="https://www.esri.com/en-us/privacy/privacy-statements/privacy-statement"
+            >esri.com/en-us/privacy/privacy-statements/privacy-statement</a
+          >.
+        </li>
+        <li>
+          <strong>unpkg</strong> (sirve Leaflet, la biblioteca que dibuja el mapa de "Deriva"): no le enviamos ningún
+          dato tuyo; la consulta es la misma para todos los usuarios.
+        </li>
+        <li>
+          <strong>NOAA Space Weather Prediction Center</strong> (índice Kp): no le enviamos ningún dato tuyo; la consulta
+          es la misma para todos los usuarios.
         </li>
       </ul>
       <p>
-        La pantalla "Deriva" tiene un botón que abre la versión web en el navegador del teléfono. Al tocarlo salís de la
-        app.
+        Los enlaces que tocás en la app, como el de esta política o los créditos del mapa, se abren en el navegador del
+        teléfono.
       </p>
 
       <h2>Menores</h2>
