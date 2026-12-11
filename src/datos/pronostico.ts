@@ -8,10 +8,17 @@ const VARIABLES = [
   "wind_speed_10m",
   "wind_direction_10m",
   "wind_gusts_10m",
-  "temperature_80m",
   "precipitation",
   "is_day",
 ] as const;
+
+/*
+ * La selección automática de Open-Meteo toma la temperatura a 2 m y la de 80 m de modelos
+ * distintos, y esa resta inventa inversiones. El gradiente sale de un pedido aparte, con las
+ * dos del mismo modelo.
+ */
+const MODELO_DE_INVERSION = "icon_global";
+const VARIABLES_DE_INVERSION = ["temperature_2m", "temperature_80m"] as const;
 
 type Serie = (number | null)[];
 
@@ -19,6 +26,10 @@ type Serie = (number | null)[];
 export interface RespuestaOpenMeteo {
   utc_offset_seconds: number;
   hourly: { time: string[] } & Record<(typeof VARIABLES)[number], Serie>;
+}
+
+export interface PerfilOpenMeteo {
+  hourly: { time: string[] } & Record<(typeof VARIABLES_DE_INVERSION)[number], Serie>;
 }
 
 /** Un pronóstico ya convertido, con lo necesario para volver a usarlo más tarde. */
@@ -49,6 +60,16 @@ function elMayor(a: number | null, b: number | null): number | null {
   return Math.max(a, b);
 }
 
+function gradientes(perfil: PerfilOpenMeteo | null): Map<string, number> {
+  const porHora = new Map<string, number>();
+  perfil?.hourly?.time?.forEach((hora, i) => {
+    const abajo = dato(perfil.hourly.temperature_2m, i);
+    const arriba = dato(perfil.hourly.temperature_80m, i);
+    if (abajo !== null && arriba !== null) porHora.set(hora, arriba - abajo);
+  });
+  return porHora;
+}
+
 /**
  * Convierte la respuesta en las próximas 72 horas, empezando por la hora en curso.
  * Cada fila vale desde su marca hasta la siguiente.
@@ -62,8 +83,13 @@ function elMayor(a: number | null, b: number | null): number | null {
  * Un dato que falta queda como null, nunca como un valor inocente, y la hora conserva su
  * lugar: dos horas verdes separadas por un hueco no pueden parecer una ventana continua.
  */
-export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date): HoraClima[] {
+export function convertirPronostico(
+  respuesta: RespuestaOpenMeteo,
+  perfil: PerfilOpenMeteo | null,
+  ahora: Date,
+): HoraClima[] {
   const h = respuesta.hourly;
+  const porHora = gradientes(perfil);
   const desde = Math.max(0, h.time.indexOf(horaLocal(ahora, respuesta.utc_offset_seconds)));
   const horas: HoraClima[] = [];
 
@@ -80,7 +106,7 @@ export function convertirPronostico(respuesta: RespuestaOpenMeteo, ahora: Date):
       rafagasParcial: rafagas !== null && rafagasSiguiente === null,
       temperatura: dato(h.temperature_2m, i),
       humedad: dato(h.relative_humidity_2m, i),
-      temperatura80: dato(h.temperature_80m, i),
+      gradiente: porHora.get(h.time[i]) ?? null,
       lluvia: elMayor(lluvia, lluviaSiguiente),
       lluviaParcial: lluvia !== null && lluviaSiguiente === null,
       esDeDia: h.is_day[i] === 1,
@@ -141,6 +167,19 @@ const ESPERA_MAXIMA = 12_000;
  */
 export class ServicioSaturado extends Error {}
 
+/** Si solo falla este pedido, el pronóstico igual sirve: la inversión queda como dato faltante. */
+async function traerPerfil(parametros: URLSearchParams, signal: AbortSignal): Promise<PerfilOpenMeteo | null> {
+  const propios = new URLSearchParams(parametros);
+  propios.set("hourly", VARIABLES_DE_INVERSION.join(","));
+  propios.set("models", MODELO_DE_INVERSION);
+  try {
+    const respuesta = await fetch(`${SERVICIO}?${propios}`, { signal });
+    return respuesta.ok ? ((await respuesta.json()) as PerfilOpenMeteo) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Pide el pronóstico horario para un lugar. No hace falta clave.
  * Las coordenadas viajan con dos decimales, cerca de un kilómetro: alcanza para la
@@ -160,11 +199,12 @@ export async function traerPronostico(lugar: Punto, ahora = new Date()): Promise
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), ESPERA_MAXIMA);
   try {
+    const pedidoDelPerfil = traerPerfil(parametros, corte.signal);
     const respuesta = await fetch(`${SERVICIO}?${parametros}`, { signal: corte.signal });
     if (respuesta.status === 429) throw new ServicioSaturado("Open-Meteo no acepta más consultas desde esta red");
     if (!respuesta.ok) throw new Error(`Open-Meteo respondió ${respuesta.status}`);
     const datos = (await respuesta.json()) as RespuestaOpenMeteo;
-    const horas = convertirPronostico(datos, ahora);
+    const horas = convertirPronostico(datos, await pedidoDelPerfil, ahora);
     // Una respuesta vacía es una falla y no pisa el respaldo. Una con datos parciales sí lo pisa:
     // ráfagas de 50 km/h sin humedad siguen siendo rojo, y el respaldo podía decir verde.
     if (!horas.some(tieneAlgunDato)) throw new Error("Open-Meteo respondió sin datos");

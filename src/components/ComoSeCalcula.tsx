@@ -76,7 +76,8 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
             </li>
             <li>
               <strong>Inversión térmica:</strong> cuando el aire está más caliente a 80 m que a 2 m y hay poco
-              viento, la deriva no se mezcla y viaja lejos.
+              viento, la deriva no se mezcla y viaja lejos. Las dos temperaturas salen del mismo modelo del
+              tiempo, ICON.
             </li>
             <li>
               <strong>Precipitación:</strong> amarillo con hasta 0,5 mm entre esa hora y la anterior, y rojo
@@ -90,8 +91,9 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
           <p>
             Lo que no se sabe nunca da verde. Si al pronóstico le falta el viento, la temperatura o la
             humedad, la hora queda en gris y nunca entra en una ventana. Si le falta la dirección del viento,
-            o las ráfagas o la lluvia de la hora en curso, queda al menos en amarillo. Y con un pronóstico
-            de más de 3 horas, ninguna hora se muestra en verde.
+            o las ráfagas o la lluvia de la hora en curso, queda al menos en amarillo. Si falta el dato para
+            descartar una inversión térmica, también, y de noche con poco viento queda en rojo. Y con un
+            pronóstico de más de 3 horas, ninguna hora se muestra en verde.
           </p>
           <p>Un punto sensible dentro del lote pone la hora en rojo con cualquier viento.</p>
         </Seccion>

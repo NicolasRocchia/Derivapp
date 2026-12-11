@@ -1,7 +1,7 @@
 import { LOTE_DE_EJEMPLO } from "@/datos/ejemplo";
 import { claveDeLugar, convertirPronostico, horaLocal } from "@/datos/pronostico";
-import type { Pronostico, RespuestaOpenMeteo } from "@/datos/pronostico";
-import { TIEMPO_DE_EJEMPLO } from "@/datos/tiempoDeEjemplo";
+import type { PerfilOpenMeteo, Pronostico, RespuestaOpenMeteo } from "@/datos/pronostico";
+import { PERFIL_DE_EJEMPLO, TIEMPO_DE_EJEMPLO } from "@/datos/tiempoDeEjemplo";
 import { centroDeLote } from "@/motor/geometria";
 import type { Punto } from "@/motor/tipos";
 
@@ -53,24 +53,31 @@ export function pronosticoDeEjemplo(ahora = new Date()): Pronostico {
 
   const h = TIEMPO_DE_EJEMPLO.hourly;
   const desde = <T>(serie: T[]): T[] => serie.slice(horaDelDia);
+  // Las fechas guardadas se reemplazan por las de ahora en adelante.
+  const time = desde(h.time).map((_, i) => new Date(primera + i * 3_600_000).toISOString().slice(0, 16));
   const respuesta: RespuestaOpenMeteo = {
     utc_offset_seconds: desfase,
     hourly: {
-      // Las fechas guardadas se reemplazan por las de ahora en adelante.
-      time: desde(h.time).map((_, i) => new Date(primera + i * 3_600_000).toISOString().slice(0, 16)),
+      time,
       temperature_2m: desde(h.temperature_2m),
       relative_humidity_2m: desde(h.relative_humidity_2m),
       wind_speed_10m: desde(h.wind_speed_10m),
       wind_direction_10m: desde(h.wind_direction_10m),
       wind_gusts_10m: desde(h.wind_gusts_10m),
-      temperature_80m: desde(h.temperature_80m),
       precipitation: desde(h.precipitation),
       is_day: desde(h.is_day),
     },
   };
+  const perfil: PerfilOpenMeteo = {
+    hourly: {
+      time,
+      temperature_2m: desde(PERFIL_DE_EJEMPLO.hourly.temperature_2m),
+      temperature_80m: desde(PERFIL_DE_EJEMPLO.hourly.temperature_80m),
+    },
+  };
 
   return {
-    horas: convertirPronostico(respuesta, ahora),
+    horas: convertirPronostico(respuesta, perfil, ahora),
     desfaseSegundos: desfase,
     traido: ahora.toISOString(),
   };

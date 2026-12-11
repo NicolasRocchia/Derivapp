@@ -1,7 +1,7 @@
 import { cardinal, etiquetaDeBloque, numero, partesDeHora } from "@/lib/formato";
 import { claseDeGota, configuracionInicial, EQUIPOS } from "@/motor/equipos";
 import type { HoraEvaluada } from "@/motor/hora";
-import type { Variable } from "@/motor/semaforo";
+import type { Inversion, Variable } from "@/motor/semaforo";
 import type { Configuracion, Nivel } from "@/motor/tipos";
 import type { Ventana } from "@/motor/ventana";
 
@@ -108,6 +108,8 @@ export function textoDeAlcance(hora: HoraEvaluada): string {
       return "Con calma no se dibuja zona: la deriva queda flotando, sin dirección.";
     case "inversion":
       return "Con inversión térmica probable no se dibuja zona: la deriva puede viajar lejos en cualquier dirección.";
+    case "inversion-sin-descartar":
+      return "Sin dato para descartar una inversión térmica no se dibuja zona: la deriva podría viajar lejos en cualquier dirección.";
     case "sin-direccion":
       return `Sin dato de dirección del viento: no se puede dibujar la zona. Alcance estimado: ${textoDeDistancia(alcance!.metros)}${aproximado}.`;
     default: {
@@ -174,6 +176,12 @@ const NOMBRE_EN_LA_VENTANA: Partial<Record<Variable, string>> = {
   direccion: "falta de dirección del viento",
 };
 
+function nombreEnLaVentana(variable: Variable, inversion: Inversion): string | undefined {
+  return variable === "inversion" && inversion === "sin-dato"
+    ? "falta de dato de inversión térmica"
+    : NOMBRE_EN_LA_VENTANA[variable];
+}
+
 export interface TextoDeVentana {
   titulo: string;
   detalle: string;
@@ -202,7 +210,7 @@ export function textoDeVentana(ventana: Ventana | null, horas: HoraEvaluada[]): 
   const cuenta = new Map<string, number>();
   for (const h of franja) {
     for (const m of h.semaforo.motivos) {
-      const nombre = NOMBRE_EN_LA_VENTANA[m.variable];
+      const nombre = nombreEnLaVentana(m.variable, h.semaforo.inversion);
       if (m.nivel === "precaucion" && nombre) cuenta.set(nombre, (cuenta.get(nombre) ?? 0) + 1);
     }
   }

@@ -43,8 +43,8 @@ export interface HoraClima {
   temperatura: number | null;
   /** Humedad relativa, en %. */
   humedad: number | null;
-  /** Temperatura a 80 m, en °C. */
-  temperatura80: number | null;
+  /** Temperatura a 80 m menos temperatura a 2 m, las dos del mismo modelo, en °C. */
+  gradiente: number | null;
   /** Precipitación durante la hora y la anterior, en mm. */
   lluvia: number | null;
   /** Falta el dato de precipitación de la hora en curso. */

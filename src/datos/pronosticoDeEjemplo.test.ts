@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO } from "./ejemplo";
 import { horaLocal, tieneLoMinimo } from "./pronostico";
 import { CLAVE_DEL_EJEMPLO, esLoteDeEjemplo, pronosticoDeEjemplo, usaDatosDeEjemplo } from "./pronosticoDeEjemplo";
-import { TIEMPO_DE_EJEMPLO } from "./tiempoDeEjemplo";
+import { PERFIL_DE_EJEMPLO, TIEMPO_DE_EJEMPLO } from "./tiempoDeEjemplo";
 import { configuracionInicial } from "@/motor/equipos";
 import { evaluarHora } from "@/motor/hora";
 import type { ClaseGota } from "@/motor/tipos";
@@ -20,7 +20,8 @@ describe("tiempo de ejemplo guardado", () => {
       expect(time[dia * 24].slice(11)).toBe("00:00");
       expect(time[dia * 24 + 23]).toBe(`${fecha}T23:00`);
     }
-    for (const serie of Object.values(series)) {
+    const { temperature_2m, temperature_80m } = PERFIL_DE_EJEMPLO.hourly;
+    for (const serie of [...Object.values(series), temperature_2m, temperature_80m]) {
       expect(serie).toHaveLength(96);
       expect(serie.every((valor) => valor !== null)).toBe(true);
     }

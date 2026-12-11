@@ -52,7 +52,7 @@ describe("datos que faltan", () => {
     expect(nivelRafagas(null, false)).toBe("precaucion");
     expect(nivelRafagas(null, true)).toBe("precaucion");
     expect(nivelLluvia(null)).toBe("precaucion");
-    expect(inversionTermica(20, null, false, 2)).toBe("sin-dato");
+    expect(inversionTermica(null, true, 2)).toBe("sin-dato");
   });
 });
 
@@ -88,20 +88,27 @@ describe("lluvia", () => {
 
 describe("inversión térmica", () => {
   it("probable: de noche, con más de 0,5 °C de gradiente y viento menor que 8", () => {
-    expect(inversionTermica(20, 20.6, false, 7)).toBe("probable");
-    expect(inversionTermica(20, 20.6, false, 8)).toBe("posible");
-    expect(inversionTermica(20, 20.5, false, 7)).toBe("posible");
+    expect(inversionTermica(0.6, false, 7)).toBe("probable");
+    expect(inversionTermica(0.6, false, 8)).toBe("posible");
+    expect(inversionTermica(0.5, false, 7)).toBe("posible");
   });
 
   it("posible: de noche con gradiente positivo y viento menor que 12, o de día con gradiente marcado", () => {
-    expect(inversionTermica(20, 20.1, false, 11)).toBe("posible");
-    expect(inversionTermica(20, 20.1, false, 12)).toBe("ninguna");
-    expect(inversionTermica(20, 20.6, true, 7)).toBe("posible");
-    expect(inversionTermica(20, 20.6, true, 8)).toBe("ninguna");
+    expect(inversionTermica(0.1, false, 11)).toBe("posible");
+    expect(inversionTermica(0.1, false, 12)).toBe("ninguna");
+    expect(inversionTermica(0.6, true, 7)).toBe("posible");
+    expect(inversionTermica(0.6, true, 8)).toBe("ninguna");
   });
 
-  it("sin gradiente no hay inversión", () => {
-    expect(inversionTermica(20, 19, false, 2)).toBe("ninguna");
+  it("sin el dato, de noche y con viento menor que 8 no se puede descartar", () => {
+    expect(inversionTermica(null, false, 7.9)).toBe("sin-descartar");
+    expect(inversionTermica(null, false, 8)).toBe("sin-dato");
+    expect(inversionTermica(null, true, 5)).toBe("sin-dato");
+    expect(inversionTermica(null, false, null)).toBe("sin-dato");
+  });
+
+  it("con aire más frío arriba no hay inversión", () => {
+    expect(inversionTermica(-1, false, 2)).toBe("ninguna");
   });
 });
 
@@ -114,7 +121,7 @@ describe("condiciones de una hora", () => {
     rafagasParcial: false,
     temperatura: 24,
     humedad: 58,
-    temperatura80: 22.8,
+    gradiente: -1.2,
     lluvia: 0,
     lluviaParcial: false,
     esDeDia: true,
@@ -148,12 +155,21 @@ describe("condiciones de una hora", () => {
     expect(s.calma).toBe(true);
   });
 
-  it("una hora ideal pero sin ráfagas, lluvia o temperatura a 80 m queda amarilla, no verde", () => {
+  it("una hora ideal pero sin ráfagas, lluvia o gradiente queda amarilla, no verde", () => {
     expect(evaluarCondiciones({ ...base, rafagas: null }, false).nivel).toBe("precaucion");
     expect(evaluarCondiciones({ ...base, lluvia: null }, false).nivel).toBe("precaucion");
-    const sinAltura = evaluarCondiciones({ ...base, temperatura80: null }, false);
-    expect(sinAltura.nivel).toBe("precaucion");
-    expect(sinAltura.inversion).toBe("sin-dato");
+    const sinGradiente = evaluarCondiciones({ ...base, gradiente: null }, false);
+    expect(sinGradiente.nivel).toBe("precaucion");
+    expect(sinGradiente.inversion).toBe("sin-dato");
+  });
+
+  it("sin gradiente, de noche y con poco viento, la hora es roja, salvo que ya esté en gris", () => {
+    const noche = { ...base, gradiente: null, esDeDia: false };
+    expect(evaluarCondiciones(noche, false)).toMatchObject({ nivel: "no", inversion: "sin-descartar" });
+    expect(evaluarCondiciones({ ...noche, humedad: null }, false)).toMatchObject({
+      nivel: "sin-datos",
+      inversion: "sin-dato",
+    });
   });
 
   it("ráfagas de 60 km/h ponen en rojo también al autopropulsado", () => {

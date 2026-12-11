@@ -27,7 +27,7 @@ const manana: HoraClima = {
   rafagasParcial: false,
   temperatura: 24,
   humedad: 58,
-  temperatura80: 22.8,
+  gradiente: -1.2,
   lluvia: 0,
   lluviaParcial: false,
   esDeDia: true,
@@ -76,11 +76,19 @@ describe("evaluación de una hora", () => {
   });
 
   it("con inversión probable tampoco", () => {
-    const noche = { ...manana, esDeDia: false, viento: 6, temperatura: 20, humedad: 66, temperatura80: 24 };
+    const noche = { ...manana, esDeDia: false, viento: 6, temperatura: 20, humedad: 66, gradiente: 4 };
     const h = evaluarHora(noche, terrestre, lote, []);
     expect(h.semaforo.inversion).toBe("probable");
     expect(h.sinZona).toBe("inversion");
     expect(h.alcance).toBeNull();
+  });
+
+  it("si de noche y con poco viento no se puede descartar la inversión, tampoco", () => {
+    const noche = { ...manana, esDeDia: false, viento: 6, temperatura: 20, humedad: 66, gradiente: null };
+    const h = evaluarHora(noche, terrestre, lote, []);
+    expect(h.sinZona).toBe("inversion-sin-descartar");
+    expect(h.zona).toBeNull();
+    expect(h.color).toBe("no");
   });
 
   it("sin dirección del viento hay alcance pero no zona, y la hora nunca da verde", () => {
@@ -120,7 +128,7 @@ describe("evaluación de una hora", () => {
 
   it.each<[string, Partial<HoraClima>]>([
     ["calma", { viento: 2, rafagas: 4 }],
-    ["inversión", { esDeDia: false, temperatura: 20, humedad: 66, temperatura80: 24 }],
+    ["inversión", { esDeDia: false, temperatura: 20, humedad: 66, gradiente: 4 }],
     ["sin dirección", { direccion: null }],
     ["sin datos", { viento: null }],
   ])("un punto dentro del lote da rojo aunque no haya zona (%s)", (_, cambios) => {

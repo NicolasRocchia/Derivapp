@@ -93,7 +93,7 @@ export function esPronosticoGuardado(dato: unknown): dato is PronosticoGuardado 
         typeof h.rafagasParcial === "boolean" &&
         esNumeroONull(h.temperatura) &&
         esNumeroONull(h.humedad) &&
-        esNumeroONull(h.temperatura80) &&
+        esNumeroONull(h.gradiente) &&
         esNumeroONull(h.lluvia) &&
         typeof h.lluviaParcial === "boolean" &&
         typeof h.esDeDia === "boolean",

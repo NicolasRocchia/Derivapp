@@ -40,7 +40,7 @@ describe("por qué una hora tiene su color", () => {
     rafagasParcial: false,
     temperatura: 22,
     humedad: 62,
-    temperatura80: 21,
+    gradiente: -1,
     lluvia: 0,
     lluviaParcial: false,
     esDeDia: true,
@@ -121,7 +121,7 @@ describe("hasta dónde llega", () => {
     rafagasParcial: false,
     temperatura: 22,
     humedad: 62,
-    temperatura80: 21,
+    gradiente: -1,
     lluvia: 0,
     lluviaParcial: false,
     esDeDia: true,
@@ -198,7 +198,7 @@ describe("la franja para aplicar", () => {
     rafagasParcial: false,
     temperatura: 22,
     humedad: 62,
-    temperatura80: 21,
+    gradiente: -1,
     lluvia: 0,
     lluviaParcial: false,
     esDeDia: true,
@@ -230,6 +230,13 @@ describe("la franja para aplicar", () => {
     const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ rafagas: 25 }, { rafagas: 25 }]));
     expect(franja.titulo).toBe("No hay dos horas favorables seguidas.");
     expect(franja.detalle).toContain("marginal por ráfagas");
+  });
+
+  it("si no llegó el dato de la inversión, la franja dice que falta y no que hay una posible inversión", () => {
+    const sinDato = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ gradiente: null }, { gradiente: null }]));
+    expect(sinDato.detalle).toContain("marginal por falta de dato de inversión térmica");
+    const posible = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ viento: 7, gradiente: 1 }, { viento: 7, gradiente: 1 }]));
+    expect(posible.detalle).toContain("marginal por posible inversión térmica");
   });
 
   it("una franja con horas de noche lo advierte", () => {

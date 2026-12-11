@@ -20,7 +20,7 @@ export interface Motivo {
   texto: string;
 }
 
-export type Inversion = "ninguna" | "posible" | "probable" | "sin-dato";
+export type Inversion = "ninguna" | "posible" | "probable" | "sin-dato" | "sin-descartar";
 
 export interface Semaforo {
   nivel: Nivel;
@@ -96,18 +96,9 @@ export function nivelLluvia(lluvia: number | null): Nivel {
   return lluvia <= LLUVIA_PRECAUCION ? "precaucion" : "no";
 }
 
-/**
- * Inversión térmica, según el gradiente entre 80 m y 2 m. Con aire más caliente
- * arriba que abajo y poco viento, la deriva no se mezcla y viaja lejos.
- */
-export function inversionTermica(
-  temperatura: number | null,
-  temperatura80: number | null,
-  esDeDia: boolean,
-  viento: number | null,
-): Inversion {
-  if (temperatura80 === null || temperatura === null || viento === null) return "sin-dato";
-  const gradiente = temperatura80 - temperatura;
+export function inversionTermica(gradiente: number | null, esDeDia: boolean, viento: number | null): Inversion {
+  if (viento === null) return "sin-dato";
+  if (gradiente === null) return !esDeDia && viento < 8 ? "sin-descartar" : "sin-dato";
   if (!esDeDia && gradiente > 0.5 && viento < 8) return "probable";
   if (!esDeDia && gradiente > 0 && viento < 12) return "posible";
   if (esDeDia && gradiente > 0.5 && viento < 8) return "posible";
@@ -119,6 +110,7 @@ const NIVEL_DE_INVERSION: Record<Inversion, Nivel> = {
   posible: "precaucion",
   "sin-dato": "precaucion",
   probable: "no",
+  "sin-descartar": "no",
 };
 
 const TEXTO_DE_INVERSION: Record<Inversion, string> = {
@@ -126,6 +118,7 @@ const TEXTO_DE_INVERSION: Record<Inversion, string> = {
   posible: "Posible inversión térmica.",
   "sin-dato": "Sin dato para descartar una inversión térmica.",
   probable: "Inversión térmica probable. El aire no se mezcla y la deriva viaja lejos.",
+  "sin-descartar": "Sin dato para descartar una inversión térmica, de noche y con poco viento.",
 };
 
 const PARCIAL = " Falta el dato de la hora en curso.";
@@ -173,10 +166,12 @@ function enumerar(partes: string[]): string {
 export function evaluarCondiciones(clima: HoraClima, aereo: boolean): Semaforo {
   const deltaT =
     clima.temperatura !== null && clima.humedad !== null ? calcularDeltaT(clima.temperatura, clima.humedad) : null;
-  const inversion = inversionTermica(clima.temperatura, clima.temperatura80, clima.esDeDia, clima.viento);
+  const falta = faltantes(clima);
+  const evaluada = inversionTermica(clima.gradiente, clima.esDeDia, clima.viento);
+  // Una hora gris no pasa a rojo por otro dato que tampoco está.
+  const inversion = evaluada === "sin-descartar" && falta.length > 0 ? "sin-dato" : evaluada;
 
   const motivos: Motivo[] = [];
-  const falta = faltantes(clima);
   if (falta.length > 0) {
     motivos.push({ variable: "datos", nivel: "sin-datos", texto: `El pronóstico no trae ${enumerar(falta)} para esta hora.` });
   }

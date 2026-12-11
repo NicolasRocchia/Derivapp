@@ -9,7 +9,7 @@ import {
   tieneLoMinimo,
   traerPronostico,
 } from "./pronostico";
-import type { RespuestaOpenMeteo } from "./pronostico";
+import type { PerfilOpenMeteo, RespuestaOpenMeteo } from "./pronostico";
 
 const respuesta: RespuestaOpenMeteo = {
   utc_offset_seconds: -10800,
@@ -20,9 +20,16 @@ const respuesta: RespuestaOpenMeteo = {
     wind_speed_10m: [9, 10, 11, 11],
     wind_direction_10m: [350, 0, 10, 20],
     wind_gusts_10m: [20, 23, null, 26],
-    temperature_80m: [25, 26.1, null, 28],
     precipitation: [0, 0, 0.2, 0],
     is_day: [1, 1, 1, 0],
+  },
+};
+
+const perfil: PerfilOpenMeteo = {
+  hourly: {
+    time: ["2026-11-28T11:00", "2026-11-28T12:00", "2026-11-28T13:00"],
+    temperature_2m: [27.5, 28, null],
+    temperature_80m: [26, null, 28],
   },
 };
 
@@ -35,14 +42,14 @@ describe("pronóstico de Open-Meteo", () => {
   });
 
   it("arranca en la hora en curso y descarta las anteriores", () => {
-    const horas = convertirPronostico(respuesta, ahora);
+    const horas = convertirPronostico(respuesta, perfil, ahora);
     expect(horas[0].hora).toBe("2026-11-28T11:00");
-    expect(horas[0]).toMatchObject({ viento: 10, direccion: 0, temperatura: 29, humedad: 44, temperatura80: 26.1 });
+    expect(horas[0]).toMatchObject({ viento: 10, direccion: 0, temperatura: 29, humedad: 44, gradiente: -1.5 });
     expect(horas[0].esDeDia).toBe(true);
   });
 
   it("si la hora en curso no está en la respuesta, arranca desde el principio", () => {
-    expect(convertirPronostico(respuesta, new Date("2027-01-01T00:00:00Z"))).toHaveLength(4);
+    expect(convertirPronostico(respuesta, perfil, new Date("2027-01-01T00:00:00Z"))).toHaveLength(4);
   });
 });
 
@@ -58,7 +65,7 @@ describe("ráfagas y precipitación: Open-Meteo las informa de la hora anterior"
         precipitation: [0, 0, 4, 0],
       },
     };
-    const [once, doce, trece] = convertirPronostico(tormenta, ahora);
+    const [once, doce, trece] = convertirPronostico(tormenta, perfil, ahora);
     expect(once.rafagas).toBe(30);
     expect(once.lluvia).toBe(4);
     expect(doce.rafagas).toBe(30);
@@ -69,7 +76,7 @@ describe("ráfagas y precipitación: Open-Meteo las informa de la hora anterior"
   });
 
   it("si falta una de las dos marcas se usa la otra, y si faltan las dos queda sin dato", () => {
-    const [once, doce] = convertirPronostico(respuesta, ahora);
+    const [once, doce] = convertirPronostico(respuesta, perfil, ahora);
     expect(once.rafagas).toBe(23);
     expect(doce.rafagas).toBe(26);
 
@@ -77,20 +84,20 @@ describe("ráfagas y precipitación: Open-Meteo las informa de la hora anterior"
       utc_offset_seconds: -10800,
       hourly: { ...respuesta.hourly, wind_gusts_10m: [null, null, null, null], precipitation: [null, null, null, null] },
     };
-    const [primera] = convertirPronostico(sinRafagas, ahora);
+    const [primera] = convertirPronostico(sinRafagas, perfil, ahora);
     expect(primera.rafagas).toBeNull();
     expect(primera.lluvia).toBeNull();
   });
 });
 
 describe("datos que faltan", () => {
-  it("la temperatura a 80 m que falta queda como dato faltante", () => {
-    const [, doce] = convertirPronostico(respuesta, ahora);
-    expect(doce.temperatura80).toBeNull();
+  it("una hora sin el par de temperaturas del perfil queda sin gradiente", () => {
+    expect(convertirPronostico(respuesta, perfil, ahora).map((h) => h.gradiente)).toEqual([-1.5, null, null]);
+    expect(convertirPronostico(respuesta, null, ahora).map((h) => h.gradiente)).toEqual([null, null, null]);
   });
 
   it("una hora sin humedad, temperatura o viento conserva su lugar, con el dato en null", () => {
-    const horas = convertirPronostico(respuesta, ahora);
+    const horas = convertirPronostico(respuesta, perfil, ahora);
     expect(horas.map((h) => h.hora)).toEqual(["2026-11-28T11:00", "2026-11-28T12:00", "2026-11-28T13:00"]);
     expect(horas.map(tieneLoMinimo)).toEqual([true, true, false]);
     expect(horas[2].humedad).toBeNull();
@@ -101,7 +108,7 @@ describe("datos que faltan", () => {
       utc_offset_seconds: -10800,
       hourly: { ...respuesta.hourly, wind_gusts_10m: [20, 23, 25, null], precipitation: [0, 0, 0.2, null] },
     };
-    const [once, doce, trece] = convertirPronostico(parcial, ahora);
+    const [once, doce, trece] = convertirPronostico(parcial, perfil, ahora);
     expect([once.rafagasParcial, doce.rafagasParcial, trece.rafagasParcial]).toEqual([false, true, false]);
     expect([once.lluviaParcial, doce.lluviaParcial]).toEqual([false, true]);
     expect(doce.rafagas).toBe(25);
@@ -112,12 +119,12 @@ describe("datos que faltan", () => {
       utc_offset_seconds: -10800,
       hourly: { ...respuesta.hourly, wind_direction_10m: [350, null, 10, 20] },
     };
-    expect(convertirPronostico(sinDireccion, ahora)[0].direccion).toBeNull();
+    expect(convertirPronostico(sinDireccion, perfil, ahora)[0].direccion).toBeNull();
   });
 });
 
 describe("pronóstico guardado", () => {
-  const horas = convertirPronostico(respuesta, new Date("2026-11-28T13:00:00Z"));
+  const horas = convertirPronostico(respuesta, perfil, new Date("2026-11-28T13:00:00Z"));
 
   it("de lo guardado se usan solo las horas que no pasaron", () => {
     expect(horas).toHaveLength(4);
@@ -169,6 +176,38 @@ describe("pedido a Open-Meteo", () => {
     const pedido = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
     expect(pedido.searchParams.get("latitude")).toBe("-33.01");
     expect(pedido.searchParams.get("longitude")).toBe("-60.88");
+  });
+
+  const esDelPerfil = (pedido: unknown) => new URL(String(pedido)).searchParams.get("models") === "icon_global";
+
+  it("pide las dos temperaturas de la inversión al mismo modelo, y el gradiente sale solo de ahí", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (pedido: unknown) => new Response(JSON.stringify(esDelPerfil(pedido) ? perfil : respuesta))),
+    );
+    const { horas } = await traerPronostico(lugar, ahora);
+    expect(horas[0]).toMatchObject({ temperatura: 29, gradiente: -1.5 });
+
+    const pedidos = vi.mocked(fetch).mock.calls.map(([pedido]) => new URL(String(pedido)).searchParams);
+    expect(pedidos).toHaveLength(2);
+    const delPerfil = pedidos.find((p) => p.has("models"));
+    expect(delPerfil?.get("hourly")).toBe("temperature_2m,temperature_80m");
+    expect(delPerfil?.get("latitude")).toBe("-33.01");
+    expect(pedidos.find((p) => !p.has("models"))?.get("hourly")).not.toContain("temperature_80m");
+  });
+
+  it.each<[string, () => Promise<Response>]>([
+    ["lo rechazan", async () => new Response("{}", { status: 429 })],
+    ["no hay conexión", async () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["no es JSON", async () => new Response("<html>")],
+    ["viene vacío", async () => new Response("{}")],
+  ])("si falla solo el pedido de la inversión, el pronóstico llega igual (%s)", async (_, fallar) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (pedido: unknown) => (esDelPerfil(pedido) ? fallar() : new Response(JSON.stringify(respuesta)))),
+    );
+    const { horas } = await traerPronostico(lugar, ahora);
+    expect(horas[0]).toMatchObject({ viento: 10, gradiente: null });
   });
 
   it("un rechazo por exceso de consultas se distingue de las demás fallas", async () => {

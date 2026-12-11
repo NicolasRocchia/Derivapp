@@ -47,13 +47,15 @@ describe("validación de lo guardado", () => {
       rafagasParcial: false,
       temperatura: 29,
       humedad: 44,
-      temperatura80: null,
+      gradiente: null,
       lluvia: null,
       lluviaParcial: false,
       esDeDia: true,
     };
     const guardado = { clave: "-33.013,-60.877", traido: "2026-11-28T14:30:00.000Z", desfaseSegundos: -10800 };
     expect(esPronosticoGuardado({ ...guardado, horas: [hora, { ...hora, viento: null, humedad: null }] })).toBe(true);
+    // El formato anterior traía la temperatura a 80 m de otro modelo que la de 2 m: se descarta.
+    expect(esPronosticoGuardado({ ...guardado, horas: [{ ...hora, gradiente: undefined, temperatura80: 30 }] })).toBe(false);
     // El formato anterior no decía qué dato era parcial: se descarta.
     expect(esPronosticoGuardado({ ...guardado, horas: [{ ...hora, rafagasParcial: undefined }] })).toBe(false);
     expect(esPronosticoGuardado({ ...guardado, horas: [{ ...hora, viento: "fuerte" }] })).toBe(false);

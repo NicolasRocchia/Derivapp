@@ -3,14 +3,19 @@ import type { Alcance } from "./alcance";
 import { EQUIPOS, semiapertura } from "./equipos";
 import type { PuntoSensible } from "./lote";
 import { evaluarCondiciones } from "./semaforo";
-import type { Semaforo } from "./semaforo";
+import type { Inversion, Semaforo } from "./semaforo";
 import { peor } from "./tipos";
 import type { Configuracion, HoraClima, Nivel, Punto } from "./tipos";
 import { calcularZona, puntosDentroDelLote } from "./zona";
 import type { Alcanzado } from "./zona";
 
 /** Por qué una hora no tiene zona dibujada. */
-export type SinZona = "sin-datos" | "calma" | "inversion" | "sin-direccion" | "sin-lote";
+export type SinZona = "sin-datos" | "calma" | "inversion" | "inversion-sin-descartar" | "sin-direccion" | "sin-lote";
+
+const ZONA_DIFUSA: Partial<Record<Inversion, SinZona>> = {
+  probable: "inversion",
+  "sin-descartar": "inversion-sin-descartar",
+};
 
 export interface HoraEvaluada {
   clima: HoraClima;
@@ -75,7 +80,7 @@ export function evaluarHora(
     diametroCritico: diametroCritico(config.altura, viento, semaforo.deltaT ?? 0),
   };
 
-  const difusa = semaforo.calma ? "calma" : semaforo.inversion === "probable" ? "inversion" : null;
+  const difusa = semaforo.calma ? "calma" : ZONA_DIFUSA[semaforo.inversion];
   if (difusa) {
     return conPuntos({ ...base, ...fisica, sinZona: difusa }, adentro, sinRevisar);
   }
