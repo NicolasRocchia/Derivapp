@@ -11,9 +11,9 @@ import type { Ventana } from "@/motor/ventana";
  */
 export const TITULO: Record<Nivel, string> = {
   ok: "Condiciones favorables",
-  precaucion: "Condiciones marginales",
+  precaucion: "Condiciones moderadas",
   "sin-datos": "Sin datos",
-  no: "No recomendado",
+  no: "Condiciones marginales",
 };
 
 export const CARTEL: Record<Nivel, string> = {
@@ -228,6 +228,6 @@ export function textoDeVentana(ventana: Ventana | null, horas: HoraEvaluada[]): 
   const cantidad = ventana.hasta - ventana.desde;
   return {
     titulo: "No hay dos horas favorables seguidas.",
-    detalle: `${nota}Franja sin rojo más larga y cercana: ${bloque} (${cantidad} horas), marginal${porque}.${noche ? ` ${noche}` : ""}`,
+    detalle: `${nota}Franja sin rojo más larga y cercana: ${bloque} (${cantidad} horas), moderada${porque}.${noche ? ` ${noche}` : ""}`,
   };
 }

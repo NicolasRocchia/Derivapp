@@ -4,7 +4,7 @@ import type { PerfilOpenMeteo, RespuestaOpenMeteo } from "@/datos/pronostico";
  * Cuatro días del tiempo de Zavalla en noviembre de 2026, hora por hora, tal como los
  * informa Open-Meteo: el 23, el 25, el 15 y el 8, en ese orden. Son 96 horas, un renglón
  * por día. Cada día es real, pero no son días seguidos: se eligieron para que el ejemplo
- * muestre de todo, horas favorables, marginales y no recomendadas.
+ * muestre de todo, horas favorables, moderadas y marginales.
  *
  * No es un pronóstico vigente. Se usa solo para que el ejemplo de Zavalla se pueda
  * probar cuando el pronóstico no se puede traer, o en una demostración, y la pantalla lo dice.
