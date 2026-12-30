@@ -57,12 +57,13 @@ describe("datos que faltan", () => {
 });
 
 describe("Delta T", () => {
-  it("con viento de hasta 5 km/h: verde de 2 a 8, amarillo hasta 10", () => {
+  it("con viento de hasta 5 km/h: verde de 2 a 8 y rojo por encima, sin franja amarilla", () => {
     expect(nivelDeltaT(1.9, 4)).toBe("precaucion");
     expect(nivelDeltaT(2, 4)).toBe("ok");
     expect(nivelDeltaT(8, 5)).toBe("ok");
-    expect(nivelDeltaT(10, 5)).toBe("precaucion");
-    expect(nivelDeltaT(10.1, 5)).toBe("no");
+    expect(nivelDeltaT(8.1, 5)).toBe("no");
+    expect(nivelDeltaT(10, 5)).toBe("no");
+    expect(nivelDeltaT(9, null)).toBe("no");
   });
 
   it("con viento de 5 a 10 km/h los cortes bajan a 6 y 8", () => {
@@ -134,6 +135,18 @@ describe("condiciones de una hora", () => {
     expect(s.inversion).toBe("ninguna");
     expect(s.calma).toBe(false);
     expect(s.motivos.map((m) => m.variable)).toEqual(["viento", "rafagas", "deltaT", "lluvia", "inversion"]);
+  });
+
+  it("igual que AgroConnect: 30 °C, 40 % y viento de 5 km/h da rojo por Delta T de 9,6", () => {
+    const s = evaluarCondiciones({ ...base, viento: 5, rafagas: 12, temperatura: 30, humedad: 40 }, false);
+    expect(s.deltaT?.toFixed(1)).toBe("9.6");
+    expect(s.nivel).toBe("no");
+  });
+
+  it("igual que AgroConnect: 25 °C, 50 % y viento de 8 km/h queda en amarillo por Delta T de 7", () => {
+    const s = evaluarCondiciones({ ...base, viento: 8, rafagas: 12, temperatura: 25, humedad: 50 }, false);
+    expect(s.deltaT?.toFixed(1)).toBe("7.0");
+    expect(s.nivel).toBe("precaucion");
   });
 
   it("una tarde de calor es roja por el Delta T", () => {
