@@ -75,9 +75,11 @@ export function nivelRafagas(rafagas: number | null, aereo: boolean): Nivel {
 /**
  * El viento acelera la evaporación, así que los cortes de Delta T bajan con el viento. Sin dato de
  * viento se usan los de la calma, los más amplios: así solo da rojo lo que es rojo con cualquier viento.
+ * Por encima de 8 es rojo con cualquier viento, como en AgroConnect desde el 21/12 (criterio del
+ * agrónomo asesor): en calma no hay franja amarilla arriba del óptimo.
  */
 export function cortesDeltaT(viento: number | null): { optimoMin: number; optimoMax: number; marginalMax: number } {
-  if (viento === null || viento <= 5) return { optimoMin: 2, optimoMax: 8, marginalMax: 10 };
+  if (viento === null || viento <= 5) return { optimoMin: 2, optimoMax: 8, marginalMax: 8 };
   if (viento <= 10) return { optimoMin: 2, optimoMax: 6, marginalMax: 8 };
   return { optimoMin: 2, optimoMax: 4, marginalMax: 6 };
 }

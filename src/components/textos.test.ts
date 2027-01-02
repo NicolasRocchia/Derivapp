@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   RECORTE,
+  TITULO,
   causasDe,
   filasDe,
   litros,
@@ -226,21 +227,29 @@ describe("la franja para aplicar", () => {
     expect(franja.detalle).toBe("");
   });
 
-  it("una franja marginal dice por qué, y que no hay dos horas favorables seguidas", () => {
+  it("una franja moderada dice por qué, y que no hay dos horas favorables seguidas", () => {
     const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ rafagas: 25 }, { rafagas: 25 }]));
     expect(franja.titulo).toBe("No hay dos horas favorables seguidas.");
-    expect(franja.detalle).toContain("marginal por ráfagas");
+    expect(franja.detalle).toContain("moderada por ráfagas");
   });
 
   it("si no llegó el dato de la inversión, la franja dice que falta y no que hay una posible inversión", () => {
     const sinDato = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ gradiente: null }, { gradiente: null }]));
-    expect(sinDato.detalle).toContain("marginal por falta de dato de inversión térmica");
+    expect(sinDato.detalle).toContain("moderada por falta de dato de inversión térmica");
     const posible = textoDeVentana({ desde: 0, hasta: 2, nivel: "precaucion" }, horas([{ viento: 7, gradiente: 1 }, { viento: 7, gradiente: 1 }]));
-    expect(posible.detalle).toContain("marginal por posible inversión térmica");
+    expect(posible.detalle).toContain("moderada por posible inversión térmica");
   });
 
   it("una franja con horas de noche lo advierte", () => {
     const franja = textoDeVentana({ desde: 0, hasta: 2, nivel: "ok" }, horas([{}, { esDeDia: false }]));
     expect(franja.detalle).toMatch(/^Incluye horas de noche/);
+  });
+});
+
+describe("rótulos de los tres niveles", () => {
+  it("son los de AgroConnect: favorables, moderadas y marginales", () => {
+    expect(TITULO.ok).toBe("Condiciones favorables");
+    expect(TITULO.precaucion).toBe("Condiciones moderadas");
+    expect(TITULO.no).toBe("Condiciones marginales");
   });
 });

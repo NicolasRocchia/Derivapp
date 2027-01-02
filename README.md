@@ -54,7 +54,7 @@ Con `?demo` al final de la dirección, [derivapp.pages.dev/?demo](https://deriva
 ## Datos de terceros
 
 - Pronóstico: [Open-Meteo](https://open-meteo.com/).
-- Datos de ejemplo: cuatro días reales de noviembre de 2026 en Zavalla según Open-Meteo (el 23, el 25, el 15 y el 8), guardados en `src/datos/tiempoDeEjemplo.ts`. No son días seguidos: se eligieron para que el ejemplo muestre horas favorables, marginales y no recomendadas. Se usan solo en el lote de ejemplo, cuando el pronóstico no se puede traer o en la demostración, y la pantalla lo avisa en cada hora.
+- Datos de ejemplo: cuatro días reales de noviembre de 2026 en Zavalla según Open-Meteo (el 23, el 25, el 15 y el 8), guardados en `src/datos/tiempoDeEjemplo.ts`. No son días seguidos: se eligieron para que el ejemplo muestre horas favorables, moderadas y marginales. Se usan solo en el lote de ejemplo, cuando el pronóstico no se puede traer o en la demostración, y la pantalla lo avisa en cada hora.
 - Imágenes satelitales: Esri World Imagery, las mismas que usa AgroConnect.
 - Escuelas, centro de salud y arroyo del ejemplo de Zavalla: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).
 

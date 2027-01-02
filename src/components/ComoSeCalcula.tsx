@@ -71,8 +71,9 @@ export default function ComoSeCalcula({ enDemostracion, alCerrar }: Props) {
               amarillo con más de 15 y rojo con más de 20.
             </li>
             <li>
-              <strong>Delta T:</strong> verde entre 2 y 8 °C con viento de hasta 5 km/h. Con más viento la gota
-              se evapora antes, y el techo baja a 6 °C y después a 4 °C.
+              <strong>Delta T:</strong> verde entre 2 y 8 °C con viento de hasta 5 km/h, y rojo por encima de 8.
+              Con más viento la gota se evapora antes: el techo verde baja a 6 °C y después a 4 °C, con 2 °C
+              de amarillo antes del rojo.
             </li>
             <li>
               <strong>Inversión térmica:</strong> cuando el aire está más caliente a 80 m que a 2 m y hay poco

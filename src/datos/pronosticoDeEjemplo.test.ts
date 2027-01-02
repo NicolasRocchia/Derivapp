@@ -71,7 +71,7 @@ describe("lo que muestra el ejemplo", () => {
       evaluarHora(clima, { equipo: "autopropulsado", altura: 0.5, gota }, LOTE_DE_EJEMPLO, PUNTOS_DE_EJEMPLO),
     );
 
-  it("tiene de todo: horas favorables, marginales y no recomendadas, y menos de la mitad en rojo", () => {
+  it("tiene de todo: horas favorables, moderadas y marginales, y menos de la mitad en rojo", () => {
     const colores = evaluar("fina").map((h) => h.color);
     const rojas = colores.filter((c) => c === "no").length;
     expect(colores).toContain("ok");
